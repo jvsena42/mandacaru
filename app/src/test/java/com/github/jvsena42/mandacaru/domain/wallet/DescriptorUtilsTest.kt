@@ -1,4 +1,4 @@
-package com.github.jvsena42.mandacaru.presentation.utils
+package com.github.jvsena42.mandacaru.domain.wallet
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

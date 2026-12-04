@@ -3,7 +3,6 @@ package com.github.jvsena42.mandacaru.domain.floresta
 import com.florestad.Network
 import com.florestad.validateUtreexoSnapshotJson
 import com.github.jvsena42.mandacaru.common.runSuspendCatching
-import com.github.jvsena42.mandacaru.presentation.utils.SnapshotCodec
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
