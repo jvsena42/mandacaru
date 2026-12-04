@@ -52,9 +52,8 @@
         <service
             android:name=".presentation.service.FlorestaService"
             android:enabled="true"
-            android:permission="android.permission.FOREGROUND_SERVICE_DATA_SYNC"
             android:foregroundServiceType="dataSync"
-            android:exported="true" />
+            android:exported="false" />
     </application>
 
 </manifest>
