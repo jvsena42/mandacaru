@@ -6,6 +6,7 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.jvsena42.mandacaru.R
+import com.github.jvsena42.mandacaru.domain.logs.LogRedactor
 import com.github.jvsena42.mandacaru.presentation.utils.EventFlow
 import com.github.jvsena42.mandacaru.presentation.utils.EventFlowImpl
 import kotlinx.coroutines.Dispatchers
@@ -36,7 +37,7 @@ class DeveloperLogsViewModel(
             while (true) {
                 val logFile = File(context.filesDir, LOG_FILE_NAME)
                 val lines = if (logFile.exists()) {
-                    LogParser.parse(LogTailReader.tail(logFile.readLines()).joinToString("\n"))
+                    LogParser.parse(LogTailReader.tail(logFile.readLines()).joinToString("\n", transform = LogRedactor::redact))
                 } else {
                     emptyList()
                 }
@@ -68,7 +69,7 @@ class DeveloperLogsViewModel(
 
             val cacheDir = File(context.cacheDir, "logs").apply { mkdirs() }
             val cachedLog = File(cacheDir, LOG_FILE_NAME)
-            logFile.copyTo(cachedLog, overwrite = true)
+            LogRedactor.copyRedacted(logFile, cachedLog)
 
             val uri = FileProvider.getUriForFile(
                 context,
