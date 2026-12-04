@@ -5,6 +5,7 @@ import com.github.jvsena42.mandacaru.common.runSuspendCatching
 import com.github.jvsena42.mandacaru.data.FlorestaRpc
 import com.github.jvsena42.mandacaru.data.PreferenceKeys
 import com.github.jvsena42.mandacaru.data.PreferencesDataSource
+import com.github.jvsena42.mandacaru.domain.logs.LogRedactor
 import com.github.jvsena42.mandacaru.domain.model.Constants
 import com.github.jvsena42.mandacaru.domain.model.florestaRPC.AddNodeCommand
 import com.github.jvsena42.mandacaru.domain.model.florestaRPC.RpcMethods
@@ -121,8 +122,6 @@ class FlorestaRpcImpl(
         method: RpcMethods,
         vararg params: Any
     ): Flow<Result<T>> = flow {
-        Log.d(TAG, "${method.method}: ${params.joinToString()}")
-
         val result = withContext(Dispatchers.IO) {
             sendJsonRpcRequest(getRpcHost(), method.method, params.toJsonArray())
         }
@@ -143,7 +142,7 @@ class FlorestaRpcImpl(
                 )
             },
             onFailure = { e ->
-                Log.e(TAG, "${method.method} failure: ${e.message}")
+                Log.e(TAG, "${method.method} failure: ${LogRedactor.redact(e.message.orEmpty())}")
                 Result.failure(e)
             }
         )
@@ -166,8 +165,6 @@ class FlorestaRpcImpl(
             put("id", 1)
         }.toString()
 
-        Log.d(TAG, "Request: $jsonRpcRequest")
-
         val requestBody = jsonRpcRequest.toRequestBody("application/json".toMediaTypeOrNull())
         val request = okhttp3.Request.Builder()
             .url(endpoint)
@@ -181,7 +178,7 @@ class FlorestaRpcImpl(
                 throw Exception("Node RPC rejected the credentials (is the node still starting?)")
             }
             val body = response.body.string()
-            Log.d(TAG, "Response ($method): $body")
+            Log.d(TAG, "$method: HTTP ${response.code}")
             val json = JSONObject(body)
 
             if (json.has("error")) {
@@ -193,8 +190,6 @@ class FlorestaRpcImpl(
             }
             json
         }
-    }.onFailure { e ->
-        Log.e(TAG, "RPC request error:", e)
     }
 
     // The node writes a fresh cookie on every start, so it is read per request.
