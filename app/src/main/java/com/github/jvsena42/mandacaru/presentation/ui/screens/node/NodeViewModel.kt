@@ -13,6 +13,7 @@ import com.github.jvsena42.mandacaru.data.floresta.toFlorestaNetwork
 import com.github.jvsena42.mandacaru.data.network.NetworkPolicy
 import com.github.jvsena42.mandacaru.data.tor.TorProxyProbe
 import com.github.jvsena42.mandacaru.domain.floresta.FlorestaDaemon
+import com.github.jvsena42.mandacaru.domain.floresta.SnapshotCodec
 import com.github.jvsena42.mandacaru.domain.floresta.UtreexoSnapshotService
 import com.github.jvsena42.mandacaru.domain.floresta.computeFilterSyncDecimal
 import com.github.jvsena42.mandacaru.domain.floresta.computeHeaderSyncProgress
@@ -24,7 +25,6 @@ import com.github.jvsena42.mandacaru.domain.settings.isAdvancedFeaturesEnabled
 import com.github.jvsena42.mandacaru.domain.settings.torRoute
 import com.github.jvsena42.mandacaru.presentation.utils.EventFlow
 import com.github.jvsena42.mandacaru.presentation.utils.EventFlowImpl
-import com.github.jvsena42.mandacaru.domain.floresta.SnapshotCodec
 import com.github.jvsena42.mandacaru.presentation.utils.countryCodeToFlagEmoji
 import com.github.jvsena42.mandacaru.presentation.utils.toHumanReadableDifficulty
 import com.github.jvsena42.mandacaru.presentation.utils.toSyncPercentageString
