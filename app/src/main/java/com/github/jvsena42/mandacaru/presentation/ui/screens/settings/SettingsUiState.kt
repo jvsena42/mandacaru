@@ -5,8 +5,8 @@ import com.florestad.Network
 import com.github.jvsena42.mandacaru.domain.geoip.PEER_FLAGS_ENABLED_BY_DEFAULT
 import com.github.jvsena42.mandacaru.domain.model.UpdateStatus
 import com.github.jvsena42.mandacaru.domain.settings.ADVANCED_FEATURES_ENABLED_BY_DEFAULT
-import com.github.jvsena42.mandacaru.presentation.utils.DescriptorUtils
-import com.github.jvsena42.mandacaru.presentation.utils.WalletBirthday
+import com.github.jvsena42.mandacaru.domain.wallet.DescriptorUtils
+import com.github.jvsena42.mandacaru.domain.floresta.WalletBirthday
 
 data class PendingDescriptor(
     val descriptor: String,

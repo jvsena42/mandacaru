@@ -112,7 +112,7 @@ import com.github.jvsena42.mandacaru.presentation.ui.screens.settings.tor.TorSet
 import com.github.jvsena42.mandacaru.presentation.ui.screens.settings.tor.TorSettingsUiState
 import com.github.jvsena42.mandacaru.presentation.ui.screens.settings.tor.TorSettingsViewModel
 import com.github.jvsena42.mandacaru.presentation.ui.theme.MandacaruTheme
-import com.github.jvsena42.mandacaru.presentation.utils.WalletBirthday
+import com.github.jvsena42.mandacaru.domain.floresta.WalletBirthday
 import com.github.jvsena42.mandacaru.presentation.utils.rememberAdaptiveLayout
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel

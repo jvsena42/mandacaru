@@ -1,4 +1,4 @@
-package com.github.jvsena42.mandacaru.presentation.utils
+package com.github.jvsena42.mandacaru.domain.wallet
 
 import org.json.JSONArray
 import org.json.JSONObject

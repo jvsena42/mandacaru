@@ -15,8 +15,8 @@ import com.github.jvsena42.mandacaru.domain.settings.ELECTRUM_HOST
 import com.github.jvsena42.mandacaru.domain.settings.electrumPortFor
 import com.github.jvsena42.mandacaru.domain.settings.TorRoute
 import com.github.jvsena42.mandacaru.domain.settings.torRoute
-import com.github.jvsena42.mandacaru.presentation.utils.SnapshotCodec
-import com.github.jvsena42.mandacaru.presentation.utils.WalletBirthday
+import com.github.jvsena42.mandacaru.domain.floresta.SnapshotCodec
+import com.github.jvsena42.mandacaru.domain.floresta.WalletBirthday
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock

@@ -1,6 +1,6 @@
 package com.github.jvsena42.mandacaru.domain.model
 
-import com.github.jvsena42.mandacaru.presentation.utils.SnapshotCodec
+import com.github.jvsena42.mandacaru.domain.floresta.SnapshotCodec
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
