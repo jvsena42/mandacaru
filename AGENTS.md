@@ -66,26 +66,38 @@ Lint configuration lives at `app/lint.xml`; detekt configuration lives at `confi
 ### Layer Structure (Clean Architecture + MVVM)
 
 ```
-presentation/           # UI layer with Jetpack Compose
-├── ui/screens/        # Screen-specific ViewModels and Composables
-│   ├── main/          # MainActivity and navigation
-│   ├── node/          # Node status screen
-│   ├── search/        # Transaction search screen
-│   └── settings/      # Settings and configuration
-├── ui/components/     # Reusable Compose components
-└── utils/             # UI utilities (EventFlow, notifications)
+common/                  # Coroutine dispatchers, runSuspendCatching
 
-domain/                # Business logic layer
-├── floresta/         # Floresta daemon integration
-│   ├── FlorestaDaemon.kt        # Daemon lifecycle interface
-│   ├── FlorestaDaemonImpl.kt    # Rust/FFI integration
-│   ├── FlorestaService.kt       # Android foreground service
-│   └── FlorestaRpcImpl.kt       # RPC client implementation
-└── model/            # Domain models and RPC DTOs
+presentation/            # UI layer with Jetpack Compose
+├── service/             # FlorestaService (foreground service) + sync notification
+├── ui/screens/          # Screen-specific ViewModels and Composables
+│   ├── main/            # MainActivity and navigation
+│   ├── splash/          # Splash screen
+│   ├── node/            # Node status screen (sync, peers, Utreexo, Tor cards)
+│   ├── blockchain/      # Block explorer screen
+│   ├── transaction/     # Wallet transactions, search, QR broadcast
+│   ├── settings/        # Settings and configuration (tor/ sub-screen)
+│   └── logs/            # Developer logs viewer
+├── ui/components/       # Reusable Compose components
+├── ui/theme/            # Material 3 theme
+└── utils/               # UI utilities (EventFlow, notifications, permissions)
 
-data/                 # Data layer
-├── FlorestaRpc.kt           # RPC interface
-└── PreferencesDataSource.kt  # Preferences abstraction
+domain/                  # Business logic (no Android UI dependencies)
+├── floresta/            # FlorestaDaemon interface, sync phase, rescan, Utreexo helpers
+├── geoip/               # Peer country lookup
+├── scan/                # QR scanning and transaction decoding
+├── settings/            # Setting rules (Electrum port, Tor proxy, advanced features)
+├── update/              # App version comparison
+└── model/               # Constants, domain models and RPC DTOs (florestaRPC/)
+
+data/                    # Data layer
+├── FlorestaRpc.kt, PreferencesDataSource.kt, *Repository.kt  # Interfaces
+├── floresta/            # FlorestaDaemonImpl (Rust/FFI) and FlorestaRpcImpl (JSON-RPC)
+├── geoip/               # DB-IP database download and lookup
+├── network/             # Wi-Fi-only network policy
+├── tor/                 # Tor proxy probe
+├── update/              # GitHub release update check
+└── wallet/              # WalletDescriptorRepositoryImpl
 ```
 
 ### Key Architectural Patterns
@@ -107,24 +119,25 @@ The app communicates with Rust code via UniFFI-generated bindings:
 - **Main Classes**:
   - `Florestad`: Rust daemon wrapper with `start()`/`stop()` methods
   - `Config`: Configuration object passed to Rust (network, dataDir, etc.)
-  - `Network`: Enum for Bitcoin/Testnet/Signet/Regtest
+  - `Network`: Enum for Bitcoin/Testnet/Testnet4/Signet/Regtest
 
 ### Daemon Lifecycle
 
-1. `FlorestaService.onStartCommand()` triggers `FlorestaDaemon.start()`
+1. `FlorestaService.onStartCommand()` (`presentation/service/`) triggers `FlorestaDaemon.start()`
 2. `FlorestaDaemonImpl.start()` reads network preference, creates `Config`, calls FFI
 3. Rust daemon initializes Bitcoin node with Utreexo, binds RPC server to `127.0.0.1:<port>`
 4. Android app communicates via JSON-RPC over HTTP, authenticating with the `user:password` cookie the node writes to `<datadir>/.cookie` on every start (`FlorestaRpcImpl` re-reads it per request; without it the server answers 401)
 
 ### Configuration by Network
 
-Network preferences stored in SharedPreferences:
-- **CURRENT_NETWORK**: "Bitcoin", "Testnet", "Signet", or "Regtest"
+Network preferences stored in DataStore (`PreferenceKeys`):
+- **CURRENT_NETWORK**: the `Network` enum name (`BITCOIN`, `TESTNET`, `TESTNET4`, `SIGNET` or `REGTEST`)
 - **CURRENT_RPC_PORT**: Automatically set based on network (see `Constants.kt`)
 
 Port mappings (defined in `domain/model/Constants.kt`):
 - Bitcoin: 8332
 - Testnet: 18332
+- Testnet4: 48332
 - Signet: 38332
 - Regtest: 18443
 
