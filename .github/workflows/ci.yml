@@ -74,9 +74,8 @@ jobs:
             app/build/test-results/
           if-no-files-found: ignore
 
-# The instrumented (androidTest) suite is not run in CI: the app ships
-# arm64-v8a-only native libs, so its APK only installs on an arm64 emulator,
-# and no GitHub-hosted runner can run an accelerated arm64 emulator (Linux
-# arm64 has no /dev/kvm; macOS Apple Silicon reports HVF HV_UNSUPPORTED;
-# x86_64 runners can't install the arm64-only APK). Run them on a device:
+# The instrumented (androidTest) suite is not run in CI yet. The APK ships
+# arm64-v8a and x86_64 native libs, so it could run on an x86_64 emulator
+# with KVM on a GitHub-hosted Linux runner; until that job exists, run them
+# on a device or emulator:
 #   ./gradlew connectedDebugAndroidTest
