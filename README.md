@@ -217,7 +217,7 @@ If you find this project useful, consider supporting development:
 
 ## License
 
-This project is open source. Please check the repository for license details.
+Mandacaru is released under the [MIT License](LICENSE).
 
 ## Acknowledgments
 
