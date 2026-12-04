@@ -1,0 +1,33 @@
+package com.github.jvsena42.mandacaru.domain.logs
+
+import java.io.File
+
+object LogRedactor {
+
+    const val REDACTED = "[redacted]"
+
+    private val descriptorLine = Regex("(Descriptor pushed: ).*")
+    private val scriptDebug = Regex("Script\\([^)]*\\)")
+    private val extendedKey = Regex("\\b[xtyzuvYZUV]p(?:ub|rv)[1-9A-HJ-NP-Za-km-z]{100,}")
+    private val segwitAddress = Regex(
+        "\\b(?:bc|tb|bcrt)1[02-9ac-hj-np-z]{8,87}\\b",
+        RegexOption.IGNORE_CASE,
+    )
+
+    fun redact(line: String): String = line
+        .replace(descriptorLine) { it.groupValues[1] + REDACTED }
+        .replace(scriptDebug, "Script($REDACTED)")
+        .replace(extendedKey, REDACTED)
+        .replace(segwitAddress, REDACTED)
+
+    fun copyRedacted(source: File, target: File) {
+        source.bufferedReader().useLines { lines ->
+            target.bufferedWriter().use { writer ->
+                lines.forEach { line ->
+                    writer.write(redact(line))
+                    writer.newLine()
+                }
+            }
+        }
+    }
+}

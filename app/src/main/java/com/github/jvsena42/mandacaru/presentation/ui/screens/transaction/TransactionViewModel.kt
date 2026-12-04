@@ -148,7 +148,7 @@ class TransactionViewModel(
 
             florestaRpc.getTransaction(txId).collect { result ->
                 result.onSuccess { data ->
-                    Log.d(TAG, "getTransaction success: $data")
+                    Log.d(TAG, "getTransaction: success")
                     _uiState.update {
                         it.copy(searchResult = data, isSearchLoading = false)
                     }

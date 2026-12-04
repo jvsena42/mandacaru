@@ -121,8 +121,6 @@ class FlorestaRpcImpl(
         method: RpcMethods,
         vararg params: Any
     ): Flow<Result<T>> = flow {
-        Log.d(TAG, "${method.method}: ${params.joinToString()}")
-
         val result = withContext(Dispatchers.IO) {
             sendJsonRpcRequest(getRpcHost(), method.method, params.toJsonArray())
         }
@@ -166,8 +164,6 @@ class FlorestaRpcImpl(
             put("id", 1)
         }.toString()
 
-        Log.d(TAG, "Request: $jsonRpcRequest")
-
         val requestBody = jsonRpcRequest.toRequestBody("application/json".toMediaTypeOrNull())
         val request = okhttp3.Request.Builder()
             .url(endpoint)
@@ -181,7 +177,7 @@ class FlorestaRpcImpl(
                 throw Exception("Node RPC rejected the credentials (is the node still starting?)")
             }
             val body = response.body.string()
-            Log.d(TAG, "Response ($method): $body")
+            Log.d(TAG, "$method: HTTP ${response.code}")
             val json = JSONObject(body)
 
             if (json.has("error")) {
