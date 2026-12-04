@@ -1,5 +1,6 @@
-package com.github.jvsena42.mandacaru.presentation.utils
+package com.github.jvsena42.mandacaru.domain.floresta
 
+import com.github.jvsena42.mandacaru.common.HexUtils
 import org.json.JSONObject
 import java.nio.ByteBuffer
 import java.nio.ByteOrder

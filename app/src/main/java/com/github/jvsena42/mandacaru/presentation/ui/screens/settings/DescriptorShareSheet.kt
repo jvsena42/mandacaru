@@ -52,8 +52,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import com.github.jvsena42.mandacaru.R
+import com.github.jvsena42.mandacaru.domain.wallet.DescriptorUtils
 import com.github.jvsena42.mandacaru.presentation.ui.theme.MandacaruTheme
-import com.github.jvsena42.mandacaru.presentation.utils.DescriptorUtils
 import com.github.jvsena42.mandacaru.presentation.utils.encodeQr
 import kotlinx.coroutines.launch
 

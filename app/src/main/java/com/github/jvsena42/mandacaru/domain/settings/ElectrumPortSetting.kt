@@ -3,9 +3,9 @@ package com.github.jvsena42.mandacaru.domain.settings
 import com.florestad.Network
 import com.github.jvsena42.mandacaru.data.PreferenceKeys
 import com.github.jvsena42.mandacaru.data.PreferencesDataSource
-import com.github.jvsena42.mandacaru.presentation.utils.getElectrumPort
-import com.github.jvsena42.mandacaru.presentation.utils.getNetwork
-import com.github.jvsena42.mandacaru.presentation.utils.getRpcPort
+import com.github.jvsena42.mandacaru.domain.model.getElectrumPort
+import com.github.jvsena42.mandacaru.domain.model.getNetwork
+import com.github.jvsena42.mandacaru.domain.model.getRpcPort
 
 const val ELECTRUM_HOST = "127.0.0.1"
 
