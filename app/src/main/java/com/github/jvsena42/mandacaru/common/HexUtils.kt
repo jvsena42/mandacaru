@@ -1,4 +1,4 @@
-package com.github.jvsena42.mandacaru.presentation.utils
+package com.github.jvsena42.mandacaru.common
 
 object HexUtils {
     private const val HEX_ALPHABET = "0123456789abcdef"

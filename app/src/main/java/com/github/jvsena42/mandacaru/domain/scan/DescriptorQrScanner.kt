@@ -1,6 +1,6 @@
 package com.github.jvsena42.mandacaru.domain.scan
 
-import com.github.jvsena42.mandacaru.presentation.utils.DescriptorUtils
+import com.github.jvsena42.mandacaru.domain.wallet.DescriptorUtils
 import com.sparrowwallet.hummingbird.ResultType
 import com.sparrowwallet.hummingbird.UR
 import com.sparrowwallet.hummingbird.URDecoder

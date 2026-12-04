@@ -1,7 +1,6 @@
-package com.github.jvsena42.mandacaru.presentation.utils
+package com.github.jvsena42.mandacaru.domain.model
 
 import com.florestad.Network
-import com.github.jvsena42.mandacaru.domain.model.Constants
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
