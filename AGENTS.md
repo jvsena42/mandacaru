@@ -211,7 +211,7 @@ val state by viewModel.uiState.collectAsState()
 ### Network Changes Require App Restart
 
 When the user changes network in Settings:
-1. New network is saved to SharedPreferences
+1. New network is saved to DataStore
 2. `SettingsEvents.OnNetworkChanged` is broadcast
 3. `MainActivity` receives event and calls `restartApplication()`
 4. App restarts with new `Config` passed to Rust daemon
@@ -276,13 +276,13 @@ When loading wallet descriptors via Settings, use standard Bitcoin descriptor fo
 
 ## Dependencies
 
-Key libraries (see `gradle/libs.versions.toml`):
-- **Compose BOM**: 2025.09.01 (Material Design 3)
-- **Navigation Compose**: 2.9.5
-- **Koin BOM**: 4.1.1 (DI framework)
-- **OkHttp**: 5.1.0 (HTTP client)
-- **Gson**: 2.11.0 (JSON serialization)
-- **JNA**: 5.14.0 (FFI bridge)
+Key libraries (versions live in `gradle/libs.versions.toml`):
+- **Compose BOM** (Material Design 3)
+- **Navigation Compose**
+- **Koin BOM** (DI framework)
+- **OkHttp** (HTTP client)
+- **Gson** (JSON serialization)
+- **JNA** (FFI bridge)
 
 ## Pull request policy
 
