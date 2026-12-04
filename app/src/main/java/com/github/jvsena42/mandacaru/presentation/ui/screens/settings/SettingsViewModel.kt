@@ -16,6 +16,7 @@ import com.github.jvsena42.mandacaru.data.PreferencesDataSource
 import com.github.jvsena42.mandacaru.data.WalletDescriptorRepository
 import com.github.jvsena42.mandacaru.domain.floresta.WalletBirthday
 import com.github.jvsena42.mandacaru.domain.geoip.isPeerFlagsEnabled
+import com.github.jvsena42.mandacaru.domain.logs.LogRedactor
 import com.github.jvsena42.mandacaru.domain.model.florestaRPC.AddNodeCommand
 import com.github.jvsena42.mandacaru.domain.model.getElectrumPort
 import com.github.jvsena42.mandacaru.domain.model.getNetwork
@@ -498,13 +499,13 @@ class SettingsViewModel(
             }
             florestaRpc.loadDescriptor(descriptor)
                 .collect { result ->
-                    result.onSuccess { data ->
+                    result.onSuccess { _ ->
                         onSuccess()
                         _uiState.update { it.copy(snackBarMessage = "Descriptor loaded successfully") }
                         walletDescriptorRepository.refresh()
-                        Log.d(TAG, "loadDescriptorString: Success: $data")
+                        Log.d(TAG, "loadDescriptorString: success")
                     }.onFailure { error ->
-                        Log.d(TAG, "loadDescriptorString: Fail: ${error.message}")
+                        Log.d(TAG, "loadDescriptorString: failed")
                         _uiState.update { it.copy(snackBarMessage = error.message.toString()) }
                     }
 
@@ -621,7 +622,7 @@ class SettingsViewModel(
 
             val cacheDir = File(context.cacheDir, "logs").apply { mkdirs() }
             val cachedLog = File(cacheDir, "debug.log")
-            logFile.copyTo(cachedLog, overwrite = true)
+            LogRedactor.copyRedacted(logFile, cachedLog)
 
             val uri = FileProvider.getUriForFile(
                 context,
