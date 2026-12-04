@@ -5,6 +5,7 @@ import com.github.jvsena42.mandacaru.common.runSuspendCatching
 import com.github.jvsena42.mandacaru.data.FlorestaRpc
 import com.github.jvsena42.mandacaru.data.PreferenceKeys
 import com.github.jvsena42.mandacaru.data.PreferencesDataSource
+import com.github.jvsena42.mandacaru.domain.logs.LogRedactor
 import com.github.jvsena42.mandacaru.domain.model.Constants
 import com.github.jvsena42.mandacaru.domain.model.florestaRPC.AddNodeCommand
 import com.github.jvsena42.mandacaru.domain.model.florestaRPC.RpcMethods
@@ -141,7 +142,7 @@ class FlorestaRpcImpl(
                 )
             },
             onFailure = { e ->
-                Log.e(TAG, "${method.method} failure: ${e.message}")
+                Log.e(TAG, "${method.method} failure: ${LogRedactor.redact(e.message.orEmpty())}")
                 Result.failure(e)
             }
         )
@@ -189,8 +190,6 @@ class FlorestaRpcImpl(
             }
             json
         }
-    }.onFailure { e ->
-        Log.e(TAG, "RPC request error:", e)
     }
 
     // The node writes a fresh cookie on every start, so it is read per request.

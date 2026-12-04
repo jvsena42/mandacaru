@@ -22,6 +22,26 @@ class LogRedactorTest {
     }
 
     @Test
+    fun `masks descriptors echoed in other node messages`() {
+        val duplicate = "Descriptor is already cached: wpkh([d34db33f/84h/0h/0h]$xpub/0/*)"
+        val invalid = "loaddescriptor failure: Invalid descriptor: unexpected «wpkh(02abcdef)»"
+
+        assertEquals("Descriptor is already cached: [redacted]", LogRedactor.redact(duplicate))
+        assertEquals("loaddescriptor failure: [redacted]", LogRedactor.redact(invalid))
+    }
+
+    @Test
+    fun `masks txids of failed wallet broadcasts`() {
+        val txid = "4a5e1e4baab89f3a32518a88c31bc87f618f76673e2cc77ab2127b7afdeda33b"
+        val line = "ERROR Could not rebroadcast transaction $txid due to timeout"
+
+        assertEquals(
+            "ERROR Could not rebroadcast transaction [redacted] due to timeout",
+            LogRedactor.redact(line),
+        )
+    }
+
+    @Test
     fun `masks script debug output listing wallet scripts`() {
         val line = "INFO Catching up with addresses [Script(OP_0 OP_PUSHBYTES_20 " +
             "751e76e8199196d454941c45d1b3a323f1433bd6), Script(OP_1 OP_PUSHBYTES_32 " +

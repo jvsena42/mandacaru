@@ -505,7 +505,7 @@ class SettingsViewModel(
                         walletDescriptorRepository.refresh()
                         Log.d(TAG, "loadDescriptorString: success")
                     }.onFailure { error ->
-                        Log.d(TAG, "loadDescriptorString: Fail: ${error.message}")
+                        Log.d(TAG, "loadDescriptorString: failed")
                         _uiState.update { it.copy(snackBarMessage = error.message.toString()) }
                     }
 

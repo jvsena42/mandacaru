@@ -222,7 +222,7 @@ class TransactionViewModel(
         viewModelScope.launch(ioDispatcher) {
             florestaRpc.sendRawTransaction(hex).collect { result ->
                 result.onSuccess { data ->
-                    Log.d(TAG, "broadcast success: ${data.result}")
+                    Log.d(TAG, "broadcast: success")
                     _uiState.update {
                         it.copy(
                             broadcastResult = data.result,
@@ -232,7 +232,7 @@ class TransactionViewModel(
                         )
                     }
                 }.onFailure { error ->
-                    Log.e(TAG, "broadcast error: ${error.message}")
+                    Log.e(TAG, "broadcast: failed")
                     _uiState.update {
                         it.copy(
                             errorMessage = error.message ?: "Failed to broadcast transaction",

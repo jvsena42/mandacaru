@@ -6,7 +6,8 @@ object LogRedactor {
 
     const val REDACTED = "[redacted]"
 
-    private val descriptorLine = Regex("(Descriptor pushed: ).*")
+    private val descriptorLine = Regex("([Dd]escriptor[^:]*: ).*")
+    private val broadcastTxid = Regex("(broadcast transaction )\\p{XDigit}{64}", RegexOption.IGNORE_CASE)
     private val scriptDebug = Regex("Script\\([^)]*\\)")
     private val extendedKey = Regex("\\b[xtyzuvYZUV]p(?:ub|rv)[1-9A-HJ-NP-Za-km-z]{100,}")
     private val segwitAddress = Regex(
@@ -16,6 +17,7 @@ object LogRedactor {
 
     fun redact(line: String): String = line
         .replace(descriptorLine) { it.groupValues[1] + REDACTED }
+        .replace(broadcastTxid) { it.groupValues[1] + REDACTED }
         .replace(scriptDebug, "Script($REDACTED)")
         .replace(extendedKey, REDACTED)
         .replace(segwitAddress, REDACTED)
