@@ -13,7 +13,8 @@ Mandacaru is an Android application that runs a lightweight Bitcoin validation n
 # Debug build
 ./gradlew assembleDebug
 
-# Release build
+# Release build (minified with R8; keep rules in app/proguard-rules.pro,
+# see CONTRIBUTING.md → "Release builds are minified")
 ./gradlew assembleRelease
 
 # Install debug build on connected device
