@@ -89,6 +89,15 @@ jobs:
           fi
           echo "APK=$apk" >> "$GITHUB_ENV"
 
+      # R8 obfuscates the release build; the mapping turns its stack traces back
+      # into readable ones (retrace, see CONTRIBUTING.md).
+      - name: Package R8 mapping
+        run: |
+          mapping="app/build/outputs/mapping/release/mapping.txt"
+          test -f "$mapping" || { echo "::error::$mapping was not produced"; exit 1; }
+          gzip -9 -n -c "$mapping" > "$RUNNER_TEMP/Mandacaru-${VERSION}-mapping.txt.gz"
+          echo "MAPPING=$RUNNER_TEMP/Mandacaru-${VERSION}-mapping.txt.gz" >> "$GITHUB_ENV"
+
       # Notes come from the annotated tag body (everything after the subject
       # line); a tag without one falls back to GitHub's generated notes.
       - name: Publish GitHub release
@@ -101,7 +110,7 @@ jobs:
           else
             notes=(--generate-notes)
           fi
-          gh release create "$TAG" "$APK" \
+          gh release create "$TAG" "$APK" "$MAPPING" \
             --title "Mandacaru $TAG" \
             --verify-tag \
             --latest \
