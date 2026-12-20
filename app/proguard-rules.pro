@@ -1,21 +1,39 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
+# R8 rules for the release build.
 #
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# Stack traces: keep line numbers, hide source file names. Deobfuscate with
+# the mapping.txt attached to each GitHub release (see CONTRIBUTING.md).
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# --- JNA -------------------------------------------------------------------
+# JNA finds classes, fields and methods by name at runtime (Structure field
+# order, Library/Callback interfaces, native method registration). The JNA AAR
+# ships no consumer rules.
+-keep class com.sun.jna.** { *; }
+-keep class * extends com.sun.jna.** { *; }
+-keep class * implements com.sun.jna.** { *; }
+-keepattributes *Annotation*
+-dontwarn java.awt.**
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# --- Floresta node bindings (UniFFI) ---------------------------------------
+# The generated bindings use JNA direct mapping (Native.register + external
+# funs), which binds by method name, and Structure subclasses whose fields are
+# read reflectively.
+-keep class com.florestad.** { *; }
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# --- BDK (UniFFI + JNA as well; the AAR ships no rules) --------------------
+-keep class org.bitcoindevkit.** { *; }
+
+# --- Gson models -------------------------------------------------------------
+# Parsed reflectively by FlorestaRpcImpl and AppUpdateRepositoryImpl. Gson
+# bundles rules for @SerializedName fields, but some models rely on field names
+# and generic field types (List<...>), so keep the models whole.
+-keepattributes Signature
+-keep class com.github.jvsena42.mandacaru.domain.model.** { *; }
+
+# --- ML Kit ------------------------------------------------------------------
+# ML Kit discovers its component registrars by class name from the manifest and
+# instantiates them through the no-arg constructor; R8 removes that constructor
+# otherwise (seen as NoSuchMethodException in ComponentDiscovery, which breaks
+# barcode scanning).
+-keep class * implements com.google.firebase.components.ComponentRegistrar { <init>(); }
