@@ -138,6 +138,53 @@ A couple of Kotlin conventions contributors trip on (see
   `CancellationException`).
 - Import types and use the short name rather than fully-qualified names inline.
 
+## Updating the native node library
+
+The Rust node (`libflorestad_ffi.so` and its Kotlin bindings) comes from the
+`io.github.jvsena42:floresta-mandacaru-ffi` library, built and released by
+[floresta-mandacaru-ffi](https://github.com/jvsena42/floresta-mandacaru-ffi). Never commit
+`.so` files here.
+
+To move to a new release:
+
+1. Set `florestaFfi` in `gradle/libs.versions.toml` to the release version.
+2. In `gradle/verification-metadata.xml`, replace the component with one for the new version,
+   pinning the SHA-256 of its `.aar`, `.module` and `.pom` (download them from
+   `https://jvsena42.github.io/floresta-mandacaru-ffi/maven/` and check
+   `gh attestation verify <file> -R jvsena42/floresta-mandacaru-ffi`; the AAR hash is also in
+   the release notes).
+3. In `gradle/floresta-ffi.sha256`, set the `jni/<abi>/libflorestad_ffi.so` hashes to the
+   `jniLibs/<abi>/libflorestad_ffi.so` lines of the release's `SHA256SUMS`.
+4. Build. Gradle's dependency verification fails if a published file differs, and
+   `:app:verifyFlorestaFfi` fails if a library inside the packaged AAR differs.
+
+What each pin proves: the `.so` hashes can be checked independently, by rebuilding the
+release (its Reproduce workflow). The AAR and `.module` pins prove you get the files the
+library's release workflow produced and attested (the `.pom` pin applies whenever Gradle reads
+the `.pom`, which it skips while the `.module` is there); the Kotlin bindings and R8 rules inside
+the AAR rest on that workflow.
+
+To try an unreleased library, build it in floresta-mandacaru-ffi and publish it to your
+local Maven repository, then point a debug build at it. This skips both checks, and release
+builds refuse it:
+
+```bash
+# in floresta-mandacaru-ffi
+scripts/docker-build.sh
+(cd android && ./gradlew publishToMavenLocal -PffiVersion=0.0.0-local)
+# here
+./gradlew installDebug -PflorestaFfiLocal=true -PflorestaFfiVersion=0.0.0-local \
+    --dependency-verification=off
+```
+
+Native crashes in a release build can be decoded with that library version's
+`floresta-mandacaru-ffi-<version>-symbols.zip`, which Mandacaru's GitHub release also carries:
+
+```bash
+unzip floresta-mandacaru-ffi-<version>-symbols.zip -d symbols
+adb logcat -d | "$ANDROID_NDK_HOME"/ndk-stack -sym symbols/arm64-v8a
+```
+
 ## Where to open your pull request
 
 Open PRs against this repository's default branch (**`main`**). Keep each PR scoped to a

@@ -6,6 +6,7 @@ on:
 
 permissions:
   contents: write
+  attestations: read
 
 concurrency:
   group: release-${{ github.ref }}
@@ -56,9 +57,30 @@ jobs:
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
+        with:
+          # A release resolves and transforms its dependencies from scratch,
+          # never from a cache written by another run.
+          cache-disabled: true
+
+      # Debug symbols of the native node library this APK ships, for ndk-stack
+      # (CONTRIBUTING.md). Fetched first, so a missing or unattested asset
+      # fails the release before anything is built or signed.
+      - name: Fetch native symbols
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ffi=$(sed -nE 's/^florestaFfi = "(.*)"$/\1/p' gradle/libs.versions.toml)
+          test -n "$ffi" || { echo "::error::florestaFfi not found in gradle/libs.versions.toml"; exit 1; }
+          symbols="floresta-mandacaru-ffi-$ffi-symbols.zip"
+          gh release download "v$ffi" -R jvsena42/floresta-mandacaru-ffi -p "$symbols" -D "$RUNNER_TEMP"
+          gh attestation verify "$RUNNER_TEMP/$symbols" -R jvsena42/floresta-mandacaru-ffi \
+            --signer-workflow jvsena42/floresta-mandacaru-ffi/.github/workflows/release.yml \
+            --source-ref "refs/tags/v$ffi" \
+            --deny-self-hosted-runners
+          echo "SYMBOLS=$RUNNER_TEMP/$symbols" >> "$GITHUB_ENV"
 
       - name: Run unit tests
-        run: ./gradlew test --no-daemon
+        run: ./gradlew test --no-daemon --dependency-verification=strict
 
       - name: Decode keystore
         env:
@@ -75,7 +97,9 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew assembleRelease --no-daemon
+        # verifyFlorestaFfi is named explicitly so the native library check
+        # runs even if preBuild wiring changes.
+        run: ./gradlew :app:verifyFlorestaFfi assembleRelease --no-daemon --dependency-verification=strict
 
       - name: Verify APK signature
         run: |
@@ -88,6 +112,20 @@ jobs:
             echo "::error::APK is not signed with the Mandacaru release key"; exit 1
           fi
           echo "APK=$apk" >> "$GITHUB_ENV"
+
+      # The APK must carry exactly the pinned native libraries: the bytes the
+      # library release published in SHA256SUMS.
+      - name: Verify native libraries in the APK
+        run: |
+          unzip -q "$APK" 'lib/*/libflorestad_ffi.so' -d "$RUNNER_TEMP/apk"
+          expected=$(grep -v '^#' gradle/floresta-ffi.sha256 | grep . | sed 's#  jni/#  #' | sort)
+          actual=$(cd "$RUNNER_TEMP/apk/lib" && sha256sum -- */libflorestad_ffi.so | sort)
+          if [[ "$expected" != "$actual" ]]; then
+            echo "::error::native libraries in the APK don't match gradle/floresta-ffi.sha256"
+            diff <(echo "$expected") <(echo "$actual") || true
+            exit 1
+          fi
+          echo "$actual"
 
       # R8 obfuscates the release build; the mapping turns its stack traces back
       # into readable ones (retrace, see CONTRIBUTING.md).
@@ -110,7 +148,7 @@ jobs:
           else
             notes=(--generate-notes)
           fi
-          gh release create "$TAG" "$APK" "$MAPPING" \
+          gh release create "$TAG" "$APK" "$MAPPING" "$SYMBOLS" \
             --title "Mandacaru $TAG" \
             --verify-tag \
             --latest \

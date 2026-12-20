@@ -1,5 +1,7 @@
 import com.android.build.api.variant.impl.VariantOutputImpl
+import java.security.MessageDigest
 import java.util.Properties
+import java.util.zip.ZipFile
 
 val localProperties = Properties().apply {
     val file = rootProject.file("local.properties")
@@ -7,6 +9,78 @@ val localProperties = Properties().apply {
 }
 
 fun signingProperty(key: String): String? = localProperties.getProperty(key) ?: System.getenv(key)
+
+/**
+ * Fails the build unless each .so inside the native node library matches
+ * gradle/floresta-ffi.sha256. These are the hashes the library's release
+ * publishes in SHA256SUMS, so they can be checked against an independent
+ * rebuild of that release. The AAR, .module and .pom files themselves are
+ * pinned in gradle/verification-metadata.xml, which Gradle checks for every
+ * configuration.
+ *
+ * The AAR checked here comes from the release runtime classpath, i.e. the
+ * file that is packaged, not from a separate resolution.
+ */
+abstract class VerifyFlorestaFfi : DefaultTask() {
+    @get:InputFiles
+    abstract val aar: ConfigurableFileCollection
+
+    @get:Input
+    abstract val expectedFileName: Property<String>
+
+    @get:InputFile
+    abstract val pins: RegularFileProperty
+
+    @get:OutputFile
+    abstract val report: RegularFileProperty
+
+    @TaskAction
+    fun verify() {
+        val expected = pins.get().asFile.readLines()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && !it.startsWith("#") }
+            .associate { line ->
+                val parts = line.split(Regex("\\s+"), limit = 2)
+                if (parts.size != 2 || !parts[0].matches(Regex("[0-9a-fA-F]{64}"))) {
+                    throw GradleException("gradle/floresta-ffi.sha256: expected '<sha256>  <path>', got '$line'")
+                }
+                parts[1] to parts[0].lowercase()
+            }
+        val files = aar.files
+        if (files.size != 1 || files.single().name != expectedFileName.get()) {
+            throw GradleException(
+                "Expected exactly ${expectedFileName.get()} from the io.github.jvsena42 group on the " +
+                    "release runtime classpath, got: ${files.joinToString { it.name }}",
+            )
+        }
+        val file = files.single()
+        val actual = ZipFile(file).use { zip ->
+            zip.entries().asSequence()
+                .filter { it.name.endsWith(".so") }
+                .associate { it.name to sha256(zip.getInputStream(it).readBytes()) }
+        }
+        val problems = buildList {
+            expected.forEach { (name, hash) ->
+                when (val got = actual[name]) {
+                    null -> add("$name: pinned but not in ${file.name}")
+                    hash -> Unit
+                    else -> add("$name: expected $hash, got $got")
+                }
+            }
+            (actual.keys - expected.keys).forEach { add("$it: in ${file.name} but not pinned") }
+        }
+        if (problems.isNotEmpty()) {
+            throw GradleException(
+                "floresta-mandacaru-ffi does not match gradle/floresta-ffi.sha256:\n" +
+                    problems.joinToString("\n") { "  $it" },
+            )
+        }
+        report.get().asFile.writeText(actual.entries.joinToString("\n") { "${it.value}  ${it.key}" } + "\n")
+    }
+
+    private fun sha256(bytes: ByteArray): String =
+        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+}
 
 val appVersionName = "0.17.4"
 
@@ -76,6 +150,12 @@ android {
     lint {
         lintConfig = file("lint.xml")
     }
+    // libflorestad_ffi.so is published already stripped, with its SHA-256.
+    // Packaging it untouched keeps the APK's copy byte-identical to the release
+    // (checkable by unzipping the APK) and needs no NDK on the build machine.
+    packaging {
+        jniLibs.keepDebugSymbols += "**/libflorestad_ffi.so"
+    }
 }
 
 androidComponents {
@@ -103,6 +183,47 @@ detekt {
     )
 }
 
+// The native node library, pinned by version (gradle/libs.versions.toml) and by
+// hash (gradle/verification-metadata.xml for the published files,
+// gradle/floresta-ffi.sha256 for the .so inside). For a locally built library:
+//   ./gradlew installDebug -PflorestaFfiLocal=true -PflorestaFfiVersion=0.0.0-local \
+//       --dependency-verification=off
+// which resolves it from mavenLocal() and skips both checks. Release tasks refuse it.
+val florestaFfiLocal = providers.gradleProperty("florestaFfiLocal")
+    .map { it.toBoolean() }
+    .getOrElse(false)
+val florestaFfiVersion = providers.gradleProperty("florestaFfiVersion")
+    .getOrElse(libs.versions.florestaFfi.get())
+val florestaFfi = "io.github.jvsena42:floresta-mandacaru-ffi:$florestaFfiVersion"
+
+if (florestaFfiLocal &&
+    gradle.startParameter.taskNames.any { it.contains("release", ignoreCase = true) }
+) {
+    throw GradleException("-PflorestaFfiLocal is for development builds; release builds use the pinned library.")
+}
+
+val verifyFlorestaFfi = tasks.register<VerifyFlorestaFfi>("verifyFlorestaFfi") {
+    description = "Checks the .so files in the packaged native node library against gradle/floresta-ffi.sha256."
+    aar.from(
+        configurations.named("releaseRuntimeClasspath").map { classpath ->
+            classpath.incoming.artifactView {
+                attributes { attribute(Attribute.of("artifactType", String::class.java), "aar") }
+                componentFilter { it is ModuleComponentIdentifier && it.group == "io.github.jvsena42" }
+            }.files
+        },
+    )
+    expectedFileName.set("floresta-mandacaru-ffi-$florestaFfiVersion.aar")
+    pins.set(rootProject.layout.projectDirectory.file("gradle/floresta-ffi.sha256"))
+    report.set(layout.buildDirectory.file("floresta-ffi/verified.sha256"))
+}
+
+// Every release build verifies, even in local mode: a local library then only
+// goes into a release if its .so files equal the pinned ones. The task-name
+// check above just fails earlier with a clearer message; it does not catch
+// abbreviations such as `aR` or aggregate tasks such as `build`.
+val verifiedBefore = if (florestaFfiLocal) "preReleaseBuild" else "preBuild"
+tasks.configureEach { if (name == verifiedBefore) dependsOn(verifyFlorestaFfi) }
+
 dependencies {
     detektPlugins(libs.detekt.compose.rules)
 
@@ -122,6 +243,8 @@ dependencies {
     implementation(libs.androidx.navigation3.ui)
     implementation(libs.gson)
     implementation(libs.jna) { artifact { type = "aar" } }
+    // Not transitive: the library needs nothing beyond what the app declares.
+    implementation(florestaFfi) { isTransitive = false }
 
     implementation(libs.okhttp)
     implementation(libs.maxmind.db)

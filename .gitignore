@@ -81,3 +81,6 @@ captures/
 output.json
 /gradle/gradle-daemon-jvm.properties
 *.salive
+
+# Native libraries come from the floresta-mandacaru-ffi package; never commit them.
+app/src/main/jniLibs/
