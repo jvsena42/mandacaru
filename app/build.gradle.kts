@@ -18,7 +18,11 @@ plugins {
 
 android {
     namespace = "com.github.jvsena42.mandacaru"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     defaultConfig {
         applicationId = "com.github.jvsena42.mandacaru"
