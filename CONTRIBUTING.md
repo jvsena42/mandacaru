@@ -114,6 +114,22 @@ locally (CI enforces them too):
 If a rule fires on generated code or on an intentional project decision, prefer **tuning
 the config** over disabling the rule globally.
 
+### Release builds are minified (R8)
+
+The release build runs R8, so code reached only through reflection or JNA can break at
+runtime while debug builds work. If your change adds a library or a class used that way
+(Gson models outside `domain/model/`, JNA, component registrars), add a keep rule to
+`app/proguard-rules.pro`, then install `./gradlew assembleRelease` on a device or emulator and
+exercise the feature.
+
+To read a stack trace from a release build, download `Mandacaru-<version>-mapping.txt.gz`
+from that version's GitHub release and run:
+
+```bash
+gunzip Mandacaru-<version>-mapping.txt.gz
+"$ANDROID_HOME"/cmdline-tools/latest/bin/retrace Mandacaru-<version>-mapping.txt stacktrace.txt
+```
+
 A couple of Kotlin conventions contributors trip on (see
 [`AGENTS.md`](AGENTS.md) → *Kotlin Conventions* for the full list):
 
