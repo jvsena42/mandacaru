@@ -58,7 +58,7 @@ Lint configuration lives at `app/lint.xml`; detekt configuration lives at `confi
 
 ### Development Setup
 - Requires Android 10 (API 29) minimum
-- ARM64 device (arm64-v8a) or x86_64 emulator - the Rust library is cross-compiled for both `arm64-v8a` and `x86_64` (see `update-bindings.sh`); 32-bit ABIs are not built
+- ARM64 device (arm64-v8a) or x86_64 emulator - the Rust library ships for both `arm64-v8a` and `x86_64`; 32-bit ABIs are not built
 - Java 11 language target
 - Android Studio with Compose support recommended
 
@@ -113,10 +113,11 @@ data/                    # Data layer
 
 ### FFI Bridge (UniFFI)
 
-The app communicates with Rust code via UniFFI-generated bindings:
+The app communicates with Rust code via UniFFI-generated bindings. Both come from one library, `io.github.jvsena42:floresta-mandacaru-ffi`, built in CI by [floresta-mandacaru-ffi](https://github.com/jvsena42/floresta-mandacaru-ffi) and served from its GitHub Pages Maven repository:
 
-- **Native Library**: `libflorestad_ffi.so` (built for `arm64-v8a` and `x86_64`)
-- **Kotlin Bindings**: `com.florestad.florestad.kt` (auto-generated)
+- **Native Library**: `libflorestad_ffi.so` (`arm64-v8a` and `x86_64`), never committed here
+- **Kotlin Bindings**: package `com.florestad`, compiled into the library
+- **Pinning**: the version is `florestaFfi` in `gradle/libs.versions.toml`; the `.aar`/`.module`/`.pom` hashes are in `gradle/verification-metadata.xml` (Gradle dependency verification, this group only); the hash of each `.so` inside is in `gradle/floresta-ffi.sha256`, checked by `:app:verifyFlorestaFfi` against the packaged AAR. Bump all three together (CONTRIBUTING.md → "Updating the native node library").
 - **Main Classes**:
   - `Florestad`: Rust daemon wrapper with `start()`/`stop()` methods
   - `Config`: Configuration object passed to Rust (network, dataDir, etc.)
@@ -270,10 +271,10 @@ When loading wallet descriptors via Settings, use standard Bitcoin descriptor fo
 
 ### Modifying Rust Configuration
 
-1. Update `Config` data class in `FlorestaDaemonImpl.kt`
-2. Ensure matching fields exist in Rust `Config` struct
-3. Rebuild UniFFI bindings (handled by Rust build)
-4. Update `start()` initialization logic
+1. Change the Rust `Config` in floresta-mandacaru-ffi and publish it locally (`scripts/docker-build.sh`, then `./gradlew publishToMavenLocal -PffiVersion=0.0.0-local` in its `android/`)
+2. Build the app against it: `./gradlew assembleDebug -PflorestaFfiLocal=true -PflorestaFfiVersion=0.0.0-local --dependency-verification=off`
+3. Update `FlorestaDaemonImpl.kt` (`Config` construction, `start()`)
+4. Once the library is released, bump `florestaFfi` and both pin files
 
 ## Dependencies
 

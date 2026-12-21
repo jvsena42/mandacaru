@@ -2,6 +2,9 @@
 agp = "9.5.3"
 gson = "2.15.0"
 jna = "5.19.1"
+# Native node library. Bumping it also means updating its pins in
+# gradle/verification-metadata.xml and gradle/floresta-ffi.sha256 (CONTRIBUTING.md).
+florestaFfi = "0.1.0"
 kotlin = "2.4.21"
 coreKtx = "1.19.0"
 junit = "4.13.2"
@@ -32,6 +35,7 @@ hummingbird = "1.7.6"
 bdk = "3.2.0"
 
 [libraries]
+floresta-ffi = { module = "io.github.jvsena42:floresta-mandacaru-ffi", version.ref = "florestaFfi" }
 androidx-compose-foundation = { module = "androidx.compose.foundation:foundation" }
 androidx-compose-material-icons-extended = { module = "androidx.compose.material:material-icons-extended", version.ref = "materialIconsExtended" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }

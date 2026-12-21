@@ -16,10 +16,7 @@
 -dontwarn java.awt.**
 
 # --- Floresta node bindings (UniFFI) ---------------------------------------
-# The generated bindings use JNA direct mapping (Native.register + external
-# funs), which binds by method name, and Structure subclasses whose fields are
-# read reflectively.
--keep class com.florestad.** { *; }
+# Kept by the consumer rules shipped inside floresta-mandacaru-ffi.
 
 # --- BDK (UniFFI + JNA as well; the AAR ships no rules) --------------------
 -keep class org.bitcoindevkit.** { *; }

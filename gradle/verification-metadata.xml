@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Gradle dependency verification, used only for the native node library
+  (io.github.jvsena42:floresta-mandacaru-ffi): its .aar, .module and .pom are
+  pinned by SHA-256 and checked on every resolution, in every configuration.
+  Every other group is trusted, so this file doesn't change with other
+  dependency updates. Update it with florestaFfi in gradle/libs.versions.toml
+  (CONTRIBUTING.md, "Updating the native node library").
+-->
+<verification-metadata xmlns="https://schema.gradle.org/dependency-verification" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="https://schema.gradle.org/dependency-verification https://schema.gradle.org/dependency-verification/dependency-verification-1.3.xsd">
+   <configuration>
+      <verify-metadata>true</verify-metadata>
+      <verify-signatures>false</verify-signatures>
+      <trusted-artifacts>
+         <trust group="^(?!io[.]github[.]jvsena42$).*$" regex="true" reason="Only the native node library is pinned here"/>
+      </trusted-artifacts>
+   </configuration>
+   <components>
+      <component group="io.github.jvsena42" name="floresta-mandacaru-ffi" version="0.1.0">
+         <artifact name="floresta-mandacaru-ffi-0.1.0.aar">
+            <sha256 value="1bf0cac2e8954dd579c7e899e3eb1a2c4620e7026018ffa969a4d48f97a55e43" origin="Attested release v0.1.0"/>
+         </artifact>
+         <artifact name="floresta-mandacaru-ffi-0.1.0.module">
+            <sha256 value="e2e6303b120083e378290afe858ea6a3c3b63549448c328fdcdab03e70cdccc6" origin="Attested release v0.1.0"/>
+         </artifact>
+         <artifact name="floresta-mandacaru-ffi-0.1.0.pom">
+            <sha256 value="ee3bb0023af97f43ef0ccccf12d53f98a70805f75fdc555448d6092767a41512" origin="Attested release v0.1.0"/>
+         </artifact>
+      </component>
+   </components>
+</verification-metadata>
