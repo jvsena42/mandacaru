@@ -2,8 +2,8 @@
 agp = "9.5.3"
 gson = "2.15.0"
 jna = "5.19.1"
-# Native node library. Bumping it also means updating gradle/floresta-ffi.sha256
-# from the release's SHA256SUMS and AAR hash (CONTRIBUTING.md).
+# Native node library. Bumping it also means updating its pins in
+# gradle/verification-metadata.xml and gradle/floresta-ffi.sha256 (CONTRIBUTING.md).
 florestaFfi = "0.1.0"
 kotlin = "2.4.21"
 coreKtx = "1.19.0"
