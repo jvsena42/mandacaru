@@ -16,8 +16,16 @@
       </trusted-artifacts>
    </configuration>
    <components>
-      <!-- TODO(v0.1.0): add the component for floresta-mandacaru-ffi 0.1.0
-           (.aar, .module, .pom SHA-256) once it is released. Until then the
-           build fails: no pin, no library. -->
+      <component group="io.github.jvsena42" name="floresta-mandacaru-ffi" version="0.1.0">
+         <artifact name="floresta-mandacaru-ffi-0.1.0.aar">
+            <sha256 value="1bf0cac2e8954dd579c7e899e3eb1a2c4620e7026018ffa969a4d48f97a55e43" origin="Attested release v0.1.0"/>
+         </artifact>
+         <artifact name="floresta-mandacaru-ffi-0.1.0.module">
+            <sha256 value="e2e6303b120083e378290afe858ea6a3c3b63549448c328fdcdab03e70cdccc6" origin="Attested release v0.1.0"/>
+         </artifact>
+         <artifact name="floresta-mandacaru-ffi-0.1.0.pom">
+            <sha256 value="ee3bb0023af97f43ef0ccccf12d53f98a70805f75fdc555448d6092767a41512" origin="Attested release v0.1.0"/>
+         </artifact>
+      </component>
    </components>
 </verification-metadata>

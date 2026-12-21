@@ -5,7 +5,6 @@
 # which anyone can reproduce with its Reproduce workflow. Update with
 # florestaFfi in gradle/libs.versions.toml (CONTRIBUTING.md).
 #
-# TODO(v0.1.0): these come from a local reproducible build of the same sources;
-# confirm they match the v0.1.0 release's SHA256SUMS.
+# v0.1.0
 a6c2c9aee61c2a9a767978f37dc7fc2422a10b989800ecfef52fd87ad078fff8  jni/arm64-v8a/libflorestad_ffi.so
 c0d45a44ab1ce9ef92845d5ef88a7ae11b9d505672efecf01d8f41f3d628a210  jni/x86_64/libflorestad_ffi.so
