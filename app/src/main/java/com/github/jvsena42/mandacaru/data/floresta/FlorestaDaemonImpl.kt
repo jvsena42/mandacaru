@@ -12,6 +12,7 @@ import com.github.jvsena42.mandacaru.data.PreferencesDataSource
 import com.github.jvsena42.mandacaru.domain.floresta.FlorestaDaemon
 import com.github.jvsena42.mandacaru.domain.floresta.SnapshotCodec
 import com.github.jvsena42.mandacaru.domain.floresta.WalletBirthday
+import com.github.jvsena42.mandacaru.domain.logs.LogFiles
 import com.github.jvsena42.mandacaru.domain.model.Constants
 import com.github.jvsena42.mandacaru.domain.settings.ELECTRUM_HOST
 import com.github.jvsena42.mandacaru.domain.settings.TorRoute
@@ -52,10 +53,7 @@ class FlorestaDaemonImpl(
             val pendingSnapshot = preferencesDataSource
                 .getString(PreferenceKeys.PENDING_UTREEXO_SNAPSHOT, "")
                 .takeIf { it.isNotEmpty() }
-            val network = preferencesDataSource.getString(
-                PreferenceKeys.CURRENT_NETWORK,
-                FlorestaNetwork.BITCOIN.name
-            ).toFlorestaNetwork()
+            val network = selectedNetwork()
             val filtersStartHeight = filtersStartHeightFor(network)
             val userAgent =
                 "/Floresta:${Constants.FLORESTA_VERSION}/mandacaru:${BuildConfig.VERSION_NAME}/"
@@ -151,6 +149,16 @@ class FlorestaDaemonImpl(
 
     override fun rpcCookieFile(): File? = runningDataDir?.let { File(it, RPC_COOKIE_FILE) }
 
+    override suspend fun logFiles(): List<File> = withContext(Dispatchers.IO) {
+        val dataDir = runningDataDir ?: dataDirFor(selectedNetwork())
+        LogFiles.existingIn(File(dataDir))
+    }
+
+    private suspend fun selectedNetwork(): FlorestaNetwork = preferencesDataSource.getString(
+        PreferenceKeys.CURRENT_NETWORK,
+        FlorestaNetwork.BITCOIN.name
+    ).toFlorestaNetwork()
+
     override suspend fun dumpUtreexoState(): Result<String> = withContext(Dispatchers.IO) {
         val d = daemon
         if (!isRunning || d == null) {
@@ -165,11 +173,7 @@ class FlorestaDaemonImpl(
                 IllegalStateException("Daemon is still running; call stop() first")
             )
         }
-        val network = preferencesDataSource.getString(
-            PreferenceKeys.CURRENT_NETWORK,
-            FlorestaNetwork.BITCOIN.name
-        ).toFlorestaNetwork()
-        val base = File(dataDirFor(network))
+        val base = File(dataDirFor(selectedNetwork()))
         listOf("chaindata", "cfilter_headers.dat").forEach { sub ->
             val dir = File(base, sub)
             val size = if (dir.exists()) dirSize(dir) else 0L

@@ -2,10 +2,14 @@ package com.github.jvsena42.mandacaru.presentation.ui.screens.logs
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.util.Log
 import androidx.core.content.FileProvider
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.jvsena42.mandacaru.R
+import com.github.jvsena42.mandacaru.common.runSuspendCatching
+import com.github.jvsena42.mandacaru.domain.floresta.FlorestaDaemon
+import com.github.jvsena42.mandacaru.domain.logs.LogFiles
 import com.github.jvsena42.mandacaru.domain.logs.LogRedactor
 import com.github.jvsena42.mandacaru.presentation.utils.EventFlow
 import com.github.jvsena42.mandacaru.presentation.utils.EventFlowImpl
@@ -19,6 +23,7 @@ import kotlinx.coroutines.launch
 import java.io.File
 
 class DeveloperLogsViewModel(
+    private val florestaDaemon: FlorestaDaemon,
     @field:SuppressLint("StaticFieldLeak") private val context: Context,
 ) : ViewModel(), EventFlow<DeveloperLogsEvents> by EventFlowImpl() {
 
@@ -35,12 +40,8 @@ class DeveloperLogsViewModel(
         pollJob?.cancel()
         pollJob = viewModelScope.launch(Dispatchers.IO) {
             while (true) {
-                val logFile = File(context.filesDir, LOG_FILE_NAME)
-                val lines = if (logFile.exists()) {
-                    LogParser.parse(LogTailReader.tail(logFile.readLines()).joinToString("\n", transform = LogRedactor::redact))
-                } else {
-                    emptyList()
-                }
+                val tail = LogFiles.tail(florestaDaemon.logFiles(), MAX_LINES)
+                val lines = LogParser.parse(tail.joinToString("\n", transform = LogRedactor::redact))
                 _uiState.update { it.copy(lines = lines, isLoading = false) }
                 delay(POLL_INTERVAL_MS)
             }
@@ -59,8 +60,8 @@ class DeveloperLogsViewModel(
 
     fun share() {
         viewModelScope.launch(Dispatchers.IO) {
-            val logFile = File(context.filesDir, LOG_FILE_NAME)
-            if (!logFile.exists()) {
+            val logFiles = florestaDaemon.logFiles()
+            if (logFiles.isEmpty()) {
                 _uiState.update {
                     it.copy(snackBarMessage = context.getString(R.string.log_file_not_found))
                 }
@@ -68,8 +69,15 @@ class DeveloperLogsViewModel(
             }
 
             val cacheDir = File(context.cacheDir, "logs").apply { mkdirs() }
-            val cachedLog = File(cacheDir, LOG_FILE_NAME)
-            LogRedactor.copyRedacted(logFile, cachedLog)
+            val cachedLog = File(cacheDir, LogFiles.CURRENT)
+            runSuspendCatching { LogRedactor.copyRedacted(logFiles, cachedLog) }.onFailure { error ->
+                Log.e(TAG, "could not export the logs", error)
+                cachedLog.delete()
+                _uiState.update {
+                    it.copy(snackBarMessage = context.getString(R.string.log_export_failed))
+                }
+                return@launch
+            }
 
             val uri = FileProvider.getUriForFile(
                 context,
@@ -86,7 +94,8 @@ class DeveloperLogsViewModel(
     }
 
     private companion object {
-        const val LOG_FILE_NAME = "debug.log"
+        const val TAG = "DeveloperLogsViewModel"
+        const val MAX_LINES = 1000
         const val POLL_INTERVAL_MS = 1500L
     }
 }

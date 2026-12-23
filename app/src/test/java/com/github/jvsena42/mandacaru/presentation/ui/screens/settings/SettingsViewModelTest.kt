@@ -5,6 +5,7 @@ import com.github.jvsena42.mandacaru.common.CoroutineDispatchers
 import com.github.jvsena42.mandacaru.data.PreferenceKeys
 import com.github.jvsena42.mandacaru.R
 import com.github.jvsena42.mandacaru.data.PreferencesDataSource
+import com.github.jvsena42.mandacaru.domain.floresta.FlorestaDaemon
 import com.github.jvsena42.mandacaru.domain.model.WalletDescriptorStatus
 import com.github.jvsena42.mandacaru.domain.scan.DescriptorQrScanner
 import com.github.jvsena42.mandacaru.domain.scan.DescriptorScanState
@@ -28,8 +29,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.`when`
+import java.io.File
 
 /**
  * Covers the copy-descriptor-to-clipboard flow added in #113: tapping a loaded descriptor
@@ -38,6 +43,9 @@ import org.mockito.Mockito.mock
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class SettingsViewModelTest {
+
+    @get:Rule
+    val folder = TemporaryFolder()
 
     private val dispatcher = StandardTestDispatcher()
     private lateinit var rpc: FakeFlorestaRpc
@@ -61,7 +69,10 @@ class SettingsViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun buildViewModel(): SettingsViewModel {
+    private fun buildViewModel(
+        florestaDaemon: FlorestaDaemon = mock(FlorestaDaemon::class.java),
+        context: Context = mock(Context::class.java),
+    ): SettingsViewModel {
         val vm = SettingsViewModel(
             florestaRpc = rpc,
             preferencesDataSource = preferences,
@@ -69,7 +80,8 @@ class SettingsViewModelTest {
             geoIpDatabaseRepository = FakeGeoIpDatabaseRepository(),
             descriptorScanner = descriptorScanner,
             walletDescriptorRepository = walletDescriptorRepository,
-            context = mock(Context::class.java),
+            florestaDaemon = florestaDaemon,
+            context = context,
             dispatchers = CoroutineDispatchers(io = dispatcher, default = dispatcher),
         )
         // runCurrent (not advanceUntilIdle): observeRescanState is an infinite delay loop
@@ -89,6 +101,23 @@ class SettingsViewModelTest {
         vm.onAction(SettingsAction.OnDismissDescriptorShareSheet)
         dispatcher.scheduler.runCurrent()
         assertEquals(null, vm.uiState.value.descriptorToShare)
+    }
+
+    @Test
+    fun `a failed log export shows a message instead of crashing`() {
+        val log = folder.newFile("debug.log").apply { writeText("log\n") }
+        // A folder in the place of the exported file makes the export fail
+        val target = folder.newFolder("cache", "logs", "debug.log")
+        val context = mock(Context::class.java)
+        `when`(context.cacheDir).thenReturn(File(folder.root, "cache"))
+        `when`(context.getString(R.string.log_export_failed)).thenReturn("export failed")
+        val vm = buildViewModel(FakeFlorestaDaemon(listOf(log)), context)
+
+        vm.onAction(SettingsAction.OnClickExportLogs)
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals("export failed", vm.uiState.value.snackBarMessage)
+        assertFalse(target.exists())
     }
 
     @Test
@@ -231,6 +260,16 @@ class SettingsViewModelTest {
         override suspend fun setBoolean(key: PreferenceKeys, value: Boolean) { booleans[key] = value }
         override suspend fun getBoolean(key: PreferenceKeys, defaultValue: Boolean): Boolean =
             booleans[key] ?: defaultValue
+    }
+
+    private class FakeFlorestaDaemon(private val logs: List<File>) : FlorestaDaemon {
+        override suspend fun start() = Unit
+        override suspend fun stop() = Unit
+        override fun isRunning(): Boolean = false
+        override fun rpcCookieFile(): File? = null
+        override suspend fun logFiles(): List<File> = logs
+        override suspend fun dumpUtreexoState(): Result<String> = Result.success("")
+        override suspend fun prepareForSnapshotImport(): Result<Unit> = Result.success(Unit)
     }
 
     private class FakeDescriptorQrScanner : DescriptorQrScanner {

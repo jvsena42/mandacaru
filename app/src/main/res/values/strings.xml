@@ -150,6 +150,7 @@
     <string name="logs_copied_to_clipboard">Logs copied to clipboard</string>
     <string name="no_logs_available">No logs available yet</string>
     <string name="log_file_not_found">Log file not found</string>
+    <string name="log_export_failed">Could not export the logs. Check the phone\'s free storage.</string>
     <string name="logs_back">Back</string>
     <string name="utreexo_warning_title">No Utreexo peers connected</string>
     <string name="utreexo_warning_message">Sync requires a Utreexo peer. Connecting to known bridges…</string>
