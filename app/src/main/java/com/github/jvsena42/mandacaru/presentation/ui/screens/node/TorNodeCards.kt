@@ -32,15 +32,18 @@ internal fun TorRestartRequiredCard(onRestart: () -> Unit) {
         message = stringResource(R.string.tor_restart_required_message),
         titleModifier = Modifier.testTag("node_tor_restart_required"),
     ) {
-        TextButton(
-            onClick = onRestart,
-            modifier = Modifier.testTag("button_restart_for_tor"),
-        ) {
-            Text(
-                stringResource(R.string.restart_now),
-                color = MaterialTheme.colorScheme.onErrorContainer,
-                fontWeight = FontWeight.SemiBold,
-            )
-        }
+        RestartNowButton(onRestart, Modifier.testTag("button_restart_for_tor"))
+    }
+}
+
+/** Stops the node and restarts the app. Reopening the app isn't enough: the node outlives it. */
+@Composable
+internal fun RestartNowButton(onRestart: () -> Unit, modifier: Modifier = Modifier) {
+    TextButton(onClick = onRestart, modifier = modifier) {
+        Text(
+            stringResource(R.string.restart_now),
+            color = MaterialTheme.colorScheme.onErrorContainer,
+            fontWeight = FontWeight.SemiBold,
+        )
     }
 }

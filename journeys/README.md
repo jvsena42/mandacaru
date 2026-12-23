@@ -112,6 +112,7 @@ two prompts cannot overlap. Reset it for a journey with
 | `node_peer_onion`       | per-peer 🧅 onion emoji, shown in place of the flag for `.onion` peers (content-description "Onion peer, connected over Tor") |
 | `node_tor_restart_required` | title of the card shown when the running node's Tor route (mode or proxy) differs from the saved Tor setting, i.e. a restart was missed |
 | `button_restart_for_tor` | "Restart now" button on that card |
+| `button_restart_stalled_sync` | "Restart now" button on the "Sync stalled" card, shown when the node stopped behind its peers |
 | `node_tor_unreachable`  | title of the error card shown while Tor is on and no SOCKS5 proxy answers at the configured address |
 | `snackbar_add_descriptor` | message text of the "Add a wallet descriptor…" snackbar (see below) |
 

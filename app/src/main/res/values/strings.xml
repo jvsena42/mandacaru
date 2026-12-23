@@ -26,7 +26,7 @@
     <string name="sync_step_blocks">Blocks</string>
     <string name="sync_step_filters">Filters</string>
     <string name="sync_stalled_title">Sync stalled</string>
-    <string name="sync_stalled_message">The node is far behind its peers and has stopped catching up. Check your internet connection, and your Tor app or VPN if you use one, then restart Mandacaru. If it stays stuck, check the phone\'s free storage. Reinstalling deletes the synced chain and your loaded descriptors, so only try it last.</string>
+    <string name="sync_stalled_message">The node is far behind its peers and has stopped catching up. Check your internet connection, and your Tor app or VPN if you use one, then restart the node. If it stays stuck, check the phone\'s free storage. Reinstalling deletes the synced chain and your loaded descriptors, so only try it last.</string>
     <string name="splash_tagline">Your mobile Bitcoin node</string>
     <string name="settings">Settings</string>
     <string name="set_your_wallet_descriptor">Set your wallet descriptor</string>
