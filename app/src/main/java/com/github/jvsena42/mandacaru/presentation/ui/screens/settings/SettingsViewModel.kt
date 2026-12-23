@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.jvsena42.mandacaru.R
 import com.github.jvsena42.mandacaru.common.CoroutineDispatchers
+import com.github.jvsena42.mandacaru.common.runSuspendCatching
 import com.github.jvsena42.mandacaru.data.AppUpdateRepository
 import com.github.jvsena42.mandacaru.data.FlorestaRpc
 import com.github.jvsena42.mandacaru.data.GeoIpDatabaseRepository
@@ -49,7 +50,6 @@ import java.io.File
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import com.florestad.Network as FlorestaNetwork
-import com.github.jvsena42.mandacaru.common.runSuspendCatching
 
 
 @Suppress("LongParameterList")

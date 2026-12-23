@@ -10,7 +10,8 @@ object LogRedactor {
 
     private val descriptorLine = Regex("([Dd]escriptor[^:]*: ).*")
     private val broadcastTxid = Regex("(broadcast transaction )\\p{XDigit}{64}", RegexOption.IGNORE_CASE)
-    private val scriptDebug = Regex("Script\\([^)]*\\)")
+    // A full disk can cut the line before the closing bracket
+    private val scriptDebug = Regex("Script\\([^)]*\\)?")
     private val extendedKey = Regex("\\b[xtyzuvYZUV]p(?:ub|rv)[1-9A-HJ-NP-Za-km-z]{100,}")
     private val segwitAddress = Regex(
         "\\b(?:bc|tb|bcrt)1[02-9ac-hj-np-z]{8,87}\\b",

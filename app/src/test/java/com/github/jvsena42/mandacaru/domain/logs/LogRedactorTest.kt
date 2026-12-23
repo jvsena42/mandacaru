@@ -54,6 +54,13 @@ class LogRedactorTest {
     }
 
     @Test
+    fun `masks a script that was cut short`() {
+        val line = "INFO Catching up with addresses [Script(OP_0 OP_PUSHBYTES_20 751e76e8199196d4"
+
+        assertEquals("INFO Catching up with addresses [Script([redacted])", LogRedactor.redact(line))
+    }
+
+    @Test
     fun `masks extended keys anywhere in a line`() {
         val tpub =
             "tpubDC8msFGeGuwnKG9Upg7DM2b4DaRqg3CUZa5g8v2SRQ6K4NSkxUgd7HsL2XVWbVm39yBA4LAxysQAm397zwQSQoQgewGiYZqrA9DsP4zbQ1M"
