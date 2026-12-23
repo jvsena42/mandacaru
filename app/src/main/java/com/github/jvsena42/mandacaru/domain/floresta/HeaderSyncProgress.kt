@@ -36,7 +36,10 @@ fun computeHeaderSyncProgress(
  * daemon reports 100% even though headers never reached the tip.
  *
  * At least two peers must report a height past the tolerance: a single peer can
- * announce any height, and one doing so must not tell the user to reinstall.
+ * announce any height, and one doing so must not alarm the user.
+ *
+ * This can't tell why the chain stopped: a network or peer problem looks the same as a
+ * storage one, so the UI must not name a single cause.
  */
 fun isLikelyStalled(
     progress: Float,

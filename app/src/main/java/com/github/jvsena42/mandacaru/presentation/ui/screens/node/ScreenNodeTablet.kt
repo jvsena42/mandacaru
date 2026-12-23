@@ -81,7 +81,7 @@ internal fun TabletNodeDashboard(
             UtreexoWarningCard()
         }
         if (phase == SyncPhase.STALLED) {
-            SyncStalledWarningCard()
+            SyncStalledWarningCard(onRestartApplication)
         }
 
         HeroStatusBand(uiState = uiState, phase = phase)

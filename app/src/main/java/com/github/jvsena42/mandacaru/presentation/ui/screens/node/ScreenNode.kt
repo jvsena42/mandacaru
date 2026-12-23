@@ -409,7 +409,7 @@ fun ScreenNode(
                     item(span = heroSpan) { UtreexoWarningCard() }
                 }
                 if (isStalled) {
-                    item(span = heroSpan) { SyncStalledWarningCard() }
+                    item(span = heroSpan) { SyncStalledWarningCard(onRestartApplication) }
                 }
                 item(span = heroSpan) {
                     SyncProgressCard(
@@ -1133,11 +1133,13 @@ private fun SyncStepConnector(filled: Boolean, modifier: Modifier = Modifier) {
 }
 
 @Composable
-internal fun SyncStalledWarningCard() {
+internal fun SyncStalledWarningCard(onRestart: () -> Unit) {
     ErrorWarningCard(
         title = stringResource(R.string.sync_stalled_title),
         message = stringResource(R.string.sync_stalled_message),
-    )
+    ) {
+        RestartNowButton(onRestart, Modifier.testTag("button_restart_stalled_sync"))
+    }
 }
 
 @Composable
