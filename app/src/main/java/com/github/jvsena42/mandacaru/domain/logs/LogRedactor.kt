@@ -1,6 +1,8 @@
 package com.github.jvsena42.mandacaru.domain.logs
 
+import java.io.BufferedReader
 import java.io.File
+import java.io.IOException
 
 object LogRedactor {
 
@@ -22,14 +24,23 @@ object LogRedactor {
         .replace(extendedKey, REDACTED)
         .replace(segwitAddress, REDACTED)
 
-    fun copyRedacted(source: File, target: File) {
-        source.bufferedReader().useLines { lines ->
-            target.bufferedWriter().use { writer ->
-                lines.forEach { line ->
-                    writer.write(redact(line))
-                    writer.newLine()
+    /**
+     * Writes the redacted lines of [sources], in order, to [target]. Skips a source that is gone:
+     * the node may rename its log at any time.
+     */
+    fun copyRedacted(sources: List<File>, target: File) {
+        target.bufferedWriter().use { writer ->
+            sources.forEach { source ->
+                source.readerOrNull()?.useLines { lines ->
+                    lines.forEach { line ->
+                        writer.write(redact(line))
+                        writer.newLine()
+                    }
                 }
             }
         }
     }
+
+    private fun File.readerOrNull(): BufferedReader? =
+        runCatching { bufferedReader() }.onFailure { if (it !is IOException) throw it }.getOrNull()
 }

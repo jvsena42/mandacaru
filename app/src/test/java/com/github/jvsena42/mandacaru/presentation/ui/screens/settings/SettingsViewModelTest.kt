@@ -5,6 +5,7 @@ import com.github.jvsena42.mandacaru.common.CoroutineDispatchers
 import com.github.jvsena42.mandacaru.data.PreferenceKeys
 import com.github.jvsena42.mandacaru.R
 import com.github.jvsena42.mandacaru.data.PreferencesDataSource
+import com.github.jvsena42.mandacaru.domain.floresta.FlorestaDaemon
 import com.github.jvsena42.mandacaru.domain.model.WalletDescriptorStatus
 import com.github.jvsena42.mandacaru.domain.scan.DescriptorQrScanner
 import com.github.jvsena42.mandacaru.domain.scan.DescriptorScanState
@@ -69,6 +70,7 @@ class SettingsViewModelTest {
             geoIpDatabaseRepository = FakeGeoIpDatabaseRepository(),
             descriptorScanner = descriptorScanner,
             walletDescriptorRepository = walletDescriptorRepository,
+            florestaDaemon = mock(FlorestaDaemon::class.java),
             context = mock(Context::class.java),
             dispatchers = CoroutineDispatchers(io = dispatcher, default = dispatcher),
         )

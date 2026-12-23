@@ -86,7 +86,7 @@ class LogRedactorTest {
         val target = createTempFile().toFile()
         source.writeText("first line\nDescriptor pushed: wpkh($xpub/0/*)\n")
 
-        LogRedactor.copyRedacted(source, target)
+        LogRedactor.copyRedacted(listOf(source), target)
 
         val copied = target.readText()
         assertEquals("first line\nDescriptor pushed: [redacted]\n", copied)

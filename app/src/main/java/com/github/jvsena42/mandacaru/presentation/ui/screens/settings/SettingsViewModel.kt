@@ -14,8 +14,10 @@ import com.github.jvsena42.mandacaru.data.GeoIpDatabaseRepository
 import com.github.jvsena42.mandacaru.data.PreferenceKeys
 import com.github.jvsena42.mandacaru.data.PreferencesDataSource
 import com.github.jvsena42.mandacaru.data.WalletDescriptorRepository
+import com.github.jvsena42.mandacaru.domain.floresta.FlorestaDaemon
 import com.github.jvsena42.mandacaru.domain.floresta.WalletBirthday
 import com.github.jvsena42.mandacaru.domain.geoip.isPeerFlagsEnabled
+import com.github.jvsena42.mandacaru.domain.logs.LogFiles
 import com.github.jvsena42.mandacaru.domain.logs.LogRedactor
 import com.github.jvsena42.mandacaru.domain.model.florestaRPC.AddNodeCommand
 import com.github.jvsena42.mandacaru.domain.model.getElectrumPort
@@ -49,6 +51,7 @@ import kotlin.time.Duration.Companion.seconds
 import com.florestad.Network as FlorestaNetwork
 
 
+@Suppress("LongParameterList")
 class SettingsViewModel(
     private val florestaRpc: FlorestaRpc,
     private val preferencesDataSource: PreferencesDataSource,
@@ -56,6 +59,7 @@ class SettingsViewModel(
     private val geoIpDatabaseRepository: GeoIpDatabaseRepository,
     private val descriptorScanner: DescriptorQrScanner,
     private val walletDescriptorRepository: WalletDescriptorRepository,
+    private val florestaDaemon: FlorestaDaemon,
     @field:SuppressLint("StaticFieldLeak") private val context: Context,
     private val dispatchers: CoroutineDispatchers = CoroutineDispatchers(),
 ) : ViewModel(), EventFlow<SettingsEvents> by EventFlowImpl() {
@@ -612,8 +616,8 @@ class SettingsViewModel(
 
     private fun exportLogs() {
         viewModelScope.launch(dispatchers.io) {
-            val logFile = File(context.filesDir, "debug.log")
-            if (!logFile.exists()) {
+            val logFiles = florestaDaemon.logFiles()
+            if (logFiles.isEmpty()) {
                 _uiState.update {
                     it.copy(snackBarMessage = context.getString(R.string.log_file_not_found))
                 }
@@ -621,8 +625,8 @@ class SettingsViewModel(
             }
 
             val cacheDir = File(context.cacheDir, "logs").apply { mkdirs() }
-            val cachedLog = File(cacheDir, "debug.log")
-            LogRedactor.copyRedacted(logFile, cachedLog)
+            val cachedLog = File(cacheDir, LogFiles.CURRENT)
+            LogRedactor.copyRedacted(logFiles, cachedLog)
 
             val uri = FileProvider.getUriForFile(
                 context,
