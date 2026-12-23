@@ -49,6 +49,7 @@ import java.io.File
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import com.florestad.Network as FlorestaNetwork
+import com.github.jvsena42.mandacaru.common.runSuspendCatching
 
 
 @Suppress("LongParameterList")
@@ -626,7 +627,14 @@ class SettingsViewModel(
 
             val cacheDir = File(context.cacheDir, "logs").apply { mkdirs() }
             val cachedLog = File(cacheDir, LogFiles.CURRENT)
-            LogRedactor.copyRedacted(logFiles, cachedLog)
+            runSuspendCatching { LogRedactor.copyRedacted(logFiles, cachedLog) }.onFailure { error ->
+                Log.e(TAG, "could not export the logs", error)
+                cachedLog.delete()
+                _uiState.update {
+                    it.copy(snackBarMessage = context.getString(R.string.log_export_failed))
+                }
+                return@launch
+            }
 
             val uri = FileProvider.getUriForFile(
                 context,

@@ -2,10 +2,12 @@ package com.github.jvsena42.mandacaru.presentation.ui.screens.logs
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.util.Log
 import androidx.core.content.FileProvider
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.jvsena42.mandacaru.R
+import com.github.jvsena42.mandacaru.common.runSuspendCatching
 import com.github.jvsena42.mandacaru.domain.floresta.FlorestaDaemon
 import com.github.jvsena42.mandacaru.domain.logs.LogFiles
 import com.github.jvsena42.mandacaru.domain.logs.LogRedactor
@@ -68,7 +70,14 @@ class DeveloperLogsViewModel(
 
             val cacheDir = File(context.cacheDir, "logs").apply { mkdirs() }
             val cachedLog = File(cacheDir, LogFiles.CURRENT)
-            LogRedactor.copyRedacted(logFiles, cachedLog)
+            runSuspendCatching { LogRedactor.copyRedacted(logFiles, cachedLog) }.onFailure { error ->
+                Log.e(TAG, "could not export the logs", error)
+                cachedLog.delete()
+                _uiState.update {
+                    it.copy(snackBarMessage = context.getString(R.string.log_export_failed))
+                }
+                return@launch
+            }
 
             val uri = FileProvider.getUriForFile(
                 context,
@@ -85,6 +94,7 @@ class DeveloperLogsViewModel(
     }
 
     private companion object {
+        const val TAG = "DeveloperLogsViewModel"
         const val MAX_LINES = 1000
         const val POLL_INTERVAL_MS = 1500L
     }

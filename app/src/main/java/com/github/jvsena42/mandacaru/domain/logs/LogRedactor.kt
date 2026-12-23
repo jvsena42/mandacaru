@@ -25,19 +25,23 @@ object LogRedactor {
         .replace(segwitAddress, REDACTED)
 
     /**
-     * Writes the redacted lines of [sources], in order, to [target]. Skips a source that is gone:
-     * the node may rename its log at any time.
+     * Writes the redacted lines of [sources], given oldest first, to [target].
+     *
+     * The node may move its log to the previous file at any time. A source that is gone is
+     * skipped, and the newest is opened first: a move in between repeats lines instead of
+     * losing them.
      */
     fun copyRedacted(sources: List<File>, target: File) {
-        target.bufferedWriter().use { writer ->
-            sources.forEach { source ->
-                source.readerOrNull()?.useLines { lines ->
-                    lines.forEach { line ->
-                        writer.write(redact(line))
-                        writer.newLine()
-                    }
+        val readers = sources.asReversed().mapNotNull { it.readerOrNull() }.asReversed()
+        try {
+            target.bufferedWriter().use { writer ->
+                readers.asSequence().flatMap { it.lineSequence() }.forEach { line ->
+                    writer.write(redact(line))
+                    writer.newLine()
                 }
             }
+        } finally {
+            readers.forEach { it.close() }
         }
     }
 
