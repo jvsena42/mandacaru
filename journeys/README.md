@@ -172,7 +172,8 @@ action) on open. The snackbar is part of the Scaffold subtree, so its text and a
 
 The sign-in sheet (`PubkySignInSheet.kt`) is a `ModalBottomSheet`; its tags surface because it sets
 `testTagsAsResourceId` itself: `pubky_sign_in_qr`, `button_pubky_open_ring` (only with Pubky Ring
-installed), `button_pubky_copy_link`, `button_pubky_retry` and `pubky_sign_in_error`.
+installed), `button_pubky_copy_link`, `button_pubky_retry` and `pubky_sign_in_error`. Its window is secure, so
+screenshots of it come out black: check it by its tags.
 
 ### Blockchain screen (`blockchain/ScreenBlockchain.kt`)
 
