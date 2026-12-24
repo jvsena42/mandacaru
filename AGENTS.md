@@ -86,6 +86,7 @@ presentation/            # UI layer with Jetpack Compose
 domain/                  # Business logic (no Android UI dependencies)
 ├── floresta/            # FlorestaDaemon interface, sync phase, rescan, Utreexo helpers
 ├── geoip/               # Peer country lookup
+├── pubky/               # Pubky session and when Pubky may be used
 ├── scan/                # QR scanning and transaction decoding
 ├── settings/            # Setting rules (Electrum port, Tor proxy, advanced features)
 ├── update/              # App version comparison
@@ -96,6 +97,7 @@ data/                    # Data layer
 ├── floresta/            # FlorestaDaemonImpl (Rust/FFI) and FlorestaRpcImpl (JSON-RPC)
 ├── geoip/               # DB-IP database download and lookup
 ├── network/             # Wi-Fi-only network policy
+├── pubky/               # Pubky client (Rust/FFI) and the encrypted session
 ├── tor/                 # Tor proxy probe
 ├── update/              # GitHub release update check
 └── wallet/              # WalletDescriptorRepositoryImpl
@@ -122,6 +124,10 @@ The app communicates with Rust code via UniFFI-generated bindings. Both come fro
   - `Florestad`: Rust daemon wrapper with `start()`/`stop()` methods
   - `Config`: Configuration object passed to Rust (network, dataDir, etc.)
   - `Network`: Enum for Bitcoin/Testnet/Testnet4/Signet/Regtest
+
+### Pubky library
+
+`libpubkycore.so` and its bindings (package `uniffi.pubkycore`) come from [pubky-core-ffi-fork](https://github.com/jvsena42/pubky-core-ffi-fork) at `pubkyCoreFfi`, pinned the same way (`gradle/pubky-core-ffi.sha256`, `:app:verifyPubkyCoreFfi`; CONTRIBUTING.md → "Updating the Pubky library"). Only `UniffiPubkyClient` may call it: it refuses every call while Tor is on, because the library cannot use a proxy, and on networks other than mainnet. Its background work ends only with the process, so changing Tor or the network must keep restarting the app.
 
 ### Daemon Lifecycle
 

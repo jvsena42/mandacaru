@@ -185,6 +185,23 @@ unzip floresta-mandacaru-ffi-<version>-symbols.zip -d symbols
 adb logcat -d | "$ANDROID_NDK_HOME"/ndk-stack -sym symbols/arm64-v8a
 ```
 
+## Updating the Pubky library
+
+`libpubkycore.so` and its Kotlin bindings come from the `pubky-core-ffi-android` and
+`pubky-core-ffi-kotlin` artifacts of
+[pubky-core-ffi-fork](https://github.com/jvsena42/pubky-core-ffi-fork). To move to a new release:
+
+1. Set `pubkyCoreFfi` in `gradle/libs.versions.toml`.
+2. Download the release's `maven.zip`, `SHA256SUMS` and `SHA256SUMS-libraries`, and check each with
+   `gh attestation verify <file> -R jvsena42/pubky-core-ffi-fork`.
+3. Pin the SHA-256 of the files inside `maven.zip` in `gradle/verification-metadata.xml`, and the
+   `jni/<abi>/libpubkycore.so` lines of `SHA256SUMS-libraries` in `gradle/pubky-core-ffi.sha256`.
+   Never pin the hash of what Gradle downloaded.
+4. If the library's `Cargo.lock` has another version of `rustls-platform-verifier-android`, replace
+   the copy in `gradle/maven/` with the one inside that crate, check the crate's checksum against
+   the lockfile, and update `rustlsPlatformVerifier` and its pins.
+5. Build. `:app:verifyPubkyCoreFfi` fails if a library inside the packaged AAR differs.
+
 ## Where to open your pull request
 
 Open PRs against this repository's default branch (**`main`**). Keep each PR scoped to a
