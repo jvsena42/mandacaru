@@ -149,6 +149,7 @@ private fun SignInRequest(link: String) {
                 .fillMaxWidth()
                 .testTag("button_pubky_open_ring"),
         ) {
+            PubkyMark()
             Text(stringResource(R.string.pubky_sheet_open_ring))
         }
     }
