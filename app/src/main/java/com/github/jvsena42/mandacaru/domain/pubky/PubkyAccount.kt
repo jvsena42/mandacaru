@@ -117,7 +117,7 @@ class PubkyAccount(
     suspend fun signOut(): Boolean = withContext(NonCancellable) {
         val session = sessionStore.current() ?: return@withContext true
         sharing.setOn(false)
-        sharing.withdrawIfOff()
+        sharing.withdrawIfUnwanted()
         val isRevoked = revoke(session)
         sessionStore.clear()
         forgetSyncState()
@@ -144,12 +144,14 @@ class PubkyAccount(
         listOf(
             PreferenceKeys.PUBKY_COPY_TO_APPLY,
             PreferenceKeys.PUBKY_RESTARTED_FOR,
-            PreferenceKeys.PUBKY_RESTORED_HEIGHT,
             PreferenceKeys.PUBKY_UPLOADED_HEIGHT,
             PreferenceKeys.PUBKY_UPLOADED_AT,
             PreferenceKeys.PUBKY_ACCESS_LOST,
             PreferenceKeys.PUBKY_SHARING,
             PreferenceKeys.PUBKY_SHARED_HEIGHT,
+            PreferenceKeys.PUBKY_USE_FRIENDS,
+            PreferenceKeys.PUBKY_SHARING_FRIENDS,
+            PreferenceKeys.PUBKY_IGNORED_FRIENDS,
         ).forEach { preferences.setString(it, "") }
     }
 

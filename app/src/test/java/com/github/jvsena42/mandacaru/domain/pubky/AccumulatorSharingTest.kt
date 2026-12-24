@@ -51,7 +51,7 @@ class AccumulatorSharingTest {
         off()
         assertTrue(sharing.isWithdrawalPending())
         client.deleteFailure = null
-        sharing.withdrawIfOff()
+        sharing.withdrawIfUnwanted()
         assertTrue(client.files.isEmpty())
         assertFalse(sharing.isWithdrawalPending())
     }
@@ -76,7 +76,7 @@ class AccumulatorSharingTest {
         client.deleteFailure = null
         client.statuses += Result.success(PubkySignInStatus.Approved(session))
         account.signIn {}.getOrThrow()
-        sharing.withdrawIfOff()
+        sharing.withdrawIfUnwanted()
         assertTrue(client.files.isEmpty())
     }
 
@@ -86,7 +86,7 @@ class AccumulatorSharingTest {
         client.files[public] = accumulatorText(1_000).encodeToByteArray()
         client.statuses += Result.success(PubkySignInStatus.Approved(session))
         account.signIn {}.getOrThrow()
-        sharing.withdrawIfOff()
+        sharing.withdrawIfUnwanted()
         assertTrue(client.files.isEmpty())
     }
 
@@ -159,6 +159,6 @@ class AccumulatorSharingTest {
 
     private suspend fun off() {
         sharing.setOn(false)
-        sharing.withdrawIfOff()
+        sharing.withdrawIfUnwanted()
     }
 }

@@ -10,6 +10,8 @@ import com.github.jvsena42.mandacaru.data.PreferencesDataSource
 import com.github.jvsena42.mandacaru.data.pubky.PubkyException
 import com.github.jvsena42.mandacaru.domain.floresta.getInt
 import com.github.jvsena42.mandacaru.domain.pubky.AccumulatorSharing
+import com.github.jvsena42.mandacaru.domain.pubky.FollowedAccounts
+import com.github.jvsena42.mandacaru.domain.pubky.FriendsAccumulators
 import com.github.jvsena42.mandacaru.domain.pubky.PubkyAccess
 import com.github.jvsena42.mandacaru.domain.pubky.PubkyAccount
 import com.github.jvsena42.mandacaru.domain.pubky.pubkyAccess
@@ -26,6 +28,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration.Companion.seconds
 
 data class PubkySettingsUiState(
@@ -38,6 +41,10 @@ data class PubkySettingsUiState(
     val uploadedAt: Long = 0,
     /** The block the node continued from thanks to the user's copy, or 0. */
     val restoredHeight: Int = 0,
+    /** The name of the friend whose copy that was, or null when it was the user's own. */
+    val restoredFrom: String? = null,
+    val isUsingFriends: Boolean = false,
+    val ignoredFriends: Int = 0,
     val isSharing: Boolean = false,
     /** A public copy may still be up although sharing is off or nobody is signed in. */
     val isWithdrawalPending: Boolean = false,
@@ -70,12 +77,15 @@ sealed interface PubkySettingsAction {
     data object OnClickDelete : PubkySettingsAction
     data object OnDismissDelete : PubkySettingsAction
     data object OnConfirmDelete : PubkySettingsAction
+    data class OnToggleFriends(val isOn: Boolean) : PubkySettingsAction
     data class OnToggleSharing(val isOn: Boolean) : PubkySettingsAction
 }
 
 class PubkySettingsViewModel(
     private val account: PubkyAccount,
     private val sharing: AccumulatorSharing,
+    private val friends: FriendsAccumulators,
+    private val followedAccounts: FollowedAccounts,
     private val preferencesDataSource: PreferencesDataSource,
     private val dispatchers: CoroutineDispatchers = CoroutineDispatchers(),
 ) : ViewModel() {
@@ -86,6 +96,8 @@ class PubkySettingsViewModel(
     private var attempts = 0
     private val toggles = Mutex()
     @Volatile private var wantsSharing = false
+    @Volatile private var wantsFriends = false
+    private val friendNames = ConcurrentHashMap<String, String>()
 
     init {
         viewModelScope.launch(dispatchers.io) {
@@ -130,11 +142,29 @@ class PubkySettingsViewModel(
         }
     }
 
+    /** The key's first characters stand in until the friend's name is known. */
+    private fun friendName(friend: String): String {
+        val short = friend.take(SHORT_KEY_LENGTH) + "…"
+        // Asked once per launch, whatever the answer.
+        val known = friendNames.putIfAbsent(friend, short)
+        if (known != null) return known
+        viewModelScope.launch(dispatchers.io) {
+            followedAccounts.nameOf(friend)?.let { friendNames[friend] = it }
+        }
+        return short
+    }
+
     /** Written by the service, which has no other tie to this screen. */
     private suspend fun loadSyncState() = toggles.withLock {
         val uploadedHeight = preferencesDataSource.getInt(PreferenceKeys.PUBKY_UPLOADED_HEIGHT)
         val uploadedAt = preferencesDataSource
             .getString(PreferenceKeys.PUBKY_UPLOADED_AT, "").toLongOrNull() ?: 0
+        val restoredFrom = preferencesDataSource
+            .getString(PreferenceKeys.PUBKY_RESTORED_FROM, "")
+            .ifEmpty { null }
+            ?.let { friendName(it) }
+        val isUsingFriends = friends.isOn()
+        val ignoredFriends = friends.ignored().size
         val isSharing = sharing.isOn()
         val isWithdrawalPending = sharing.isWithdrawalPending()
         // Recorded as the node starts, before it has checked and taken the copy.
@@ -145,6 +175,9 @@ class PubkySettingsViewModel(
                 uploadedHeight = uploadedHeight,
                 uploadedAt = uploadedAt,
                 restoredHeight = restoredHeight,
+                restoredFrom = restoredFrom,
+                isUsingFriends = isUsingFriends,
+                ignoredFriends = ignoredFriends,
                 isSharing = isSharing,
                 isWithdrawalPending = isWithdrawalPending,
             )
@@ -160,6 +193,7 @@ class PubkySettingsViewModel(
             PubkySettingsAction.OnClickDelete -> _uiState.update { it.copy(isConfirmingDelete = true) }
             PubkySettingsAction.OnDismissDelete -> _uiState.update { it.copy(isConfirmingDelete = false) }
             PubkySettingsAction.OnConfirmDelete -> deleteData()
+            is PubkySettingsAction.OnToggleFriends -> setUsingFriends(action.isOn)
             is PubkySettingsAction.OnToggleSharing -> setSharing(action.isOn)
         }
     }
@@ -220,13 +254,22 @@ class PubkySettingsViewModel(
         }
     }
 
+    private fun setUsingFriends(isOn: Boolean) {
+        wantsFriends = isOn
+        _uiState.update { it.copy(isUsingFriends = isOn) }
+        viewModelScope.launch(dispatchers.io) {
+            toggles.withLock { withContext(NonCancellable) { friends.setOn(wantsFriends) } }
+            loadSyncState()
+        }
+    }
+
     private fun setSharing(isOn: Boolean) {
         wantsSharing = isOn
         _uiState.update { it.copy(isSharing = isOn, isWithdrawalPending = false) }
         viewModelScope.launch(dispatchers.io) {
             // The latest choice, whatever order quick taps get here in.
             toggles.withLock { withContext(NonCancellable) { sharing.setOn(wantsSharing) } }
-            sharing.withdrawIfOff()
+            sharing.withdrawIfUnwanted()
             loadSyncState()
         }
     }
@@ -243,5 +286,6 @@ class PubkySettingsViewModel(
 
     private companion object {
         val REFRESH_INTERVAL = 10.seconds
+        const val SHORT_KEY_LENGTH = 8
     }
 }

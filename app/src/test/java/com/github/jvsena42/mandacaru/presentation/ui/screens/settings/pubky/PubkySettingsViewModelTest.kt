@@ -10,6 +10,8 @@ import com.github.jvsena42.mandacaru.domain.pubky.AccumulatorBackup
 import com.github.jvsena42.mandacaru.domain.pubky.AccumulatorSharing
 import com.github.jvsena42.mandacaru.domain.pubky.FakePubkyClient
 import com.github.jvsena42.mandacaru.domain.pubky.FakePubkySessionStore
+import com.github.jvsena42.mandacaru.domain.pubky.FollowedAccounts
+import com.github.jvsena42.mandacaru.domain.pubky.FriendsAccumulators
 import com.github.jvsena42.mandacaru.domain.pubky.InMemoryPreferences
 import com.github.jvsena42.mandacaru.domain.pubky.PubkyAccess
 import com.github.jvsena42.mandacaru.domain.pubky.PubkyAccount
@@ -49,6 +51,8 @@ class PubkySettingsViewModelTest {
     private fun viewModel() = PubkySettingsViewModel(
         account = PubkyAccount(client, store, preferences, sharing, AccumulatorBackup(client, store, preferences)),
         sharing = sharing,
+        friends = FriendsAccumulators(client, FollowedAccounts(client), preferences),
+        followedAccounts = FollowedAccounts(client),
         preferencesDataSource = preferences,
         dispatchers = CoroutineDispatchers(io = dispatcher, default = dispatcher),
     )

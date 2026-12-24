@@ -12,11 +12,12 @@ import com.github.jvsena42.mandacaru.data.PreferencesDataSource
 import com.github.jvsena42.mandacaru.domain.floresta.FlorestaDaemon
 import com.github.jvsena42.mandacaru.domain.floresta.SnapshotCodec
 import com.github.jvsena42.mandacaru.domain.floresta.WalletBirthday
-import com.github.jvsena42.mandacaru.domain.floresta.getInt
-import com.github.jvsena42.mandacaru.domain.floresta.oweRescanOfSkippedBlocks
+import com.github.jvsena42.mandacaru.domain.floresta.recordStart
+import com.github.jvsena42.mandacaru.domain.floresta.startOverIfAsked
 import com.github.jvsena42.mandacaru.domain.logs.LogFiles
 import com.github.jvsena42.mandacaru.domain.model.Constants
 import com.github.jvsena42.mandacaru.domain.pubky.AccumulatorCopy
+import com.github.jvsena42.mandacaru.domain.pubky.SourcedCopy
 import com.github.jvsena42.mandacaru.domain.pubky.StartingAccumulator
 import com.github.jvsena42.mandacaru.domain.settings.ELECTRUM_HOST
 import com.github.jvsena42.mandacaru.domain.settings.TorRoute
@@ -59,12 +60,16 @@ class FlorestaDaemonImpl(
             val filtersStartHeight = filtersStartHeightFor(network)
             val userAgent =
                 "/Floresta:${Constants.FLORESTA_VERSION}/mandacaru:${BuildConfig.VERSION_NAME}/"
-            val snapshot = startupSnapshotFor(network)
             val effectiveDataDir = dataDirFor(network)
+            if (network == FlorestaNetwork.BITCOIN) {
+                val isReset = preferencesDataSource.startOverIfAsked(File(effectiveDataDir))
+                if (isReset) Log.w(TAG, "start: deleted the chain built on a wrong accumulator")
+            }
+            val snapshot = startupSnapshotFor(network)
             val rpcPort = rpcPortFor(network)
             val assumeUtreexoValue = snapshot.json?.let { toAssumeUtreexoValue(it) }
             if (network == FlorestaNetwork.BITCOIN) {
-                recordStart(assumeUtreexoValue?.height?.toInt() ?: 0, isPubkyCopy = snapshot.source == SOURCE_PUBKY)
+                preferencesDataSource.recordStart(assumeUtreexoValue?.height?.toInt() ?: 0, snapshot.copy)
             }
             val torRoute = preferencesDataSource.torRoute()
             Log.i(
@@ -108,7 +113,11 @@ class FlorestaDaemonImpl(
         }
     }
 
-    private class StartupSnapshot(val json: String?, val source: String)
+    private class StartupSnapshot(
+        val json: String?,
+        val source: String,
+        val copy: SourcedCopy? = null,
+    )
 
     private suspend fun startupSnapshotFor(network: FlorestaNetwork): StartupSnapshot {
         val pending = preferencesDataSource.getString(PreferenceKeys.PENDING_UTREEXO_SNAPSHOT, "")
@@ -116,7 +125,8 @@ class FlorestaDaemonImpl(
         val builtin = builtinSnapshotFor(network)
         val copy = if (network == FlorestaNetwork.BITCOIN) startingAccumulator.find() else null
         return when {
-            copy != null && copy.isNewerThan(builtin) -> StartupSnapshot(copy.toJson(), SOURCE_PUBKY)
+            copy != null && copy.copy.isNewerThan(builtin) ->
+                StartupSnapshot(copy.copy.toJson(), "pubky", copy)
             builtin != null -> StartupSnapshot(builtin, "builtin")
             else -> StartupSnapshot(null, "floresta-default")
         }
@@ -124,16 +134,6 @@ class FlorestaDaemonImpl(
 
     private fun AccumulatorCopy.isNewerThan(json: String?): Boolean =
         json == null || height > JSONObject(json).getInt("height")
-
-    /** Runs before the node does, so a crash right after it jumps ahead can't lose the rescan. */
-    private suspend fun recordStart(height: Int, isPubkyCopy: Boolean) {
-        val validated = preferencesDataSource.getInt(PreferenceKeys.NODE_VALIDATED_HEIGHT)
-        if (isPubkyCopy && height > validated) {
-            preferencesDataSource.setString(PreferenceKeys.PUBKY_RESTORED_HEIGHT, height.toString())
-        }
-        preferencesDataSource.setString(PreferenceKeys.NODE_STARTED_FROM_HEIGHT, height.toString())
-        preferencesDataSource.oweRescanOfSkippedBlocks(height)
-    }
 
     private suspend fun filtersStartHeightFor(network: FlorestaNetwork): Int? {
         if (network != FlorestaNetwork.BITCOIN) return null
@@ -266,7 +266,6 @@ class FlorestaDaemonImpl(
 
     companion object {
         private const val TAG = "FlorestaDaemonImpl"
-        private const val SOURCE_PUBKY = "pubky"
         private const val RPC_COOKIE_FILE = ".cookie"
     }
 }

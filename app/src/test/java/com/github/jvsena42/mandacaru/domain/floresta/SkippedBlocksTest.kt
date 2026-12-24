@@ -64,32 +64,32 @@ class SkippedBlocksTest {
     @Test
     fun `the first record after an update owes the jump that is about to happen`() = runTest {
         startedFrom(1_500)
-        preferences.recordValidated(1_000, now = 0)
+        preferences.recordValidated(1_000, headers = 1_000, now = 0)
         assertOwed(true, 994)
     }
 
     @Test
     fun `the first record owes everything when the jump may have happened already`() = runTest {
         startedFrom(1_500)
-        preferences.recordValidated(1_501, now = 0)
+        preferences.recordValidated(1_501, headers = 1_501, now = 0)
         assertOwed(true, 0)
     }
 
     @Test
     fun `the first record owes nothing to a node well past the accumulator or a new one`() = runTest {
         startedFrom(1_500)
-        preferences.recordValidated(5_000, now = 0)
+        preferences.recordValidated(5_000, headers = 5_000, now = 0)
         assertOwed(false, 0)
         preferences.setString(PreferenceKeys.NODE_VALIDATED_HEIGHT, "")
-        preferences.recordValidated(0, now = 0)
+        preferences.recordValidated(0, headers = 0, now = 0)
         assertOwed(false, 0)
     }
 
     @Test
     fun `later records owe nothing`() = runTest {
         startedFrom(1_500)
-        preferences.recordValidated(0, now = 0)
-        preferences.recordValidated(1_500, now = 0)
+        preferences.recordValidated(0, headers = 0, now = 0)
+        preferences.recordValidated(1_500, headers = 1_500, now = 0)
         assertOwed(false, 0)
     }
 }

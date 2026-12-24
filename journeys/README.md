@@ -169,6 +169,7 @@ action) on open. The snackbar is part of the Scaffold subtree, so its text and a
 | `pubky_unavailable` | why the card is paused (Tor) or unavailable (other networks) |
 | `pubky_account` | the signed-in public key |
 | `pubky_sync_status` | the last saved block and, after a restore, the block it continued from |
+| `toggle_pubky_use_friends` | "Use friends' accumulators" |
 | `toggle_pubky_sharing` | "Share publicly with friends" |
 | `button_pubky_sign_out` | "Sign out" |
 | `button_pubky_delete` | "Delete data from Pubky"; asks first, then deletes both copies and signs out |

@@ -35,7 +35,14 @@ import com.github.jvsena42.mandacaru.domain.floresta.UtreexoSnapshotService
 import com.github.jvsena42.mandacaru.domain.pubky.AccumulatorBackup
 import com.github.jvsena42.mandacaru.domain.pubky.AccumulatorSharing
 import com.github.jvsena42.mandacaru.domain.pubky.AccumulatorSync
+import com.github.jvsena42.mandacaru.domain.pubky.AccumulatorUpload
+import com.github.jvsena42.mandacaru.domain.pubky.AppliedCopyWatch
+import com.github.jvsena42.mandacaru.domain.pubky.CatchUp
 import com.github.jvsena42.mandacaru.domain.pubky.ConfirmedExports
+import com.github.jvsena42.mandacaru.domain.pubky.FollowedAccounts
+import com.github.jvsena42.mandacaru.domain.pubky.FriendsAccumulators
+import com.github.jvsena42.mandacaru.domain.pubky.StartingAccumulator
+import com.github.jvsena42.mandacaru.domain.pubky.StartingCopy
 import com.github.jvsena42.mandacaru.domain.pubky.NodeRestarter
 import com.github.jvsena42.mandacaru.domain.pubky.PubkyAccount
 import com.github.jvsena42.mandacaru.domain.scan.BdkTransactionDecoder
@@ -123,7 +130,15 @@ val presentationModule = module {
         )
     }
     viewModel { TorSettingsViewModel(preferencesDataSource = get(), torProxyProbe = get()) }
-    viewModel { PubkySettingsViewModel(account = get(), sharing = get(), preferencesDataSource = get()) }
+    viewModel { 
+        PubkySettingsViewModel(
+            account = get(),
+            sharing = get(),
+            friends = get(),
+            followedAccounts = get(),
+            preferencesDataSource = get(),
+        )
+    }
     viewModel { DeveloperLogsViewModel(florestaDaemon = get(), context = androidContext()) }
     viewModel {
         TransactionViewModel(
@@ -140,7 +155,7 @@ val dataModule = module {
         FlorestaDaemonImpl(
             datadir = androidContext().filesDir.toString(),
             preferencesDataSource = get(),
-            startingAccumulator = get<AccumulatorBackup>(),
+            startingAccumulator = get(),
         )
     }
     single<FlorestaRpc> {
@@ -200,6 +215,11 @@ val dataModule = module {
     }
     single { AccumulatorSharing(client = get(), sessionStore = get(), preferences = get()) }
     single { AccumulatorBackup(client = get(), sessionStore = get(), preferences = get()) }
+    single { FollowedAccounts(client = get()) }
+    single { FriendsAccumulators(client = get(), followedAccounts = get(), preferences = get()) }
+    single<StartingAccumulator> {
+        StartingCopy(backup = get(), friends = get(), sessionStore = get(), preferences = get())
+    }
     single { NodeRestarter() }
     single {
         AccumulatorSync(
@@ -207,8 +227,29 @@ val dataModule = module {
             sharing = get(),
             sessionStore = get(),
             preferences = get(),
-            exports = ConfirmedExports(florestaRpc = get(), snapshotService = get()),
-            nodeRestarter = get(),
+            upload = AccumulatorUpload(
+                backup = get(),
+                sharing = get(),
+                exports = ConfirmedExports(florestaRpc = get(), snapshotService = get()),
+                sessionStore = get(),
+                preferences = get(),
+            ),
+            catchUp = CatchUp(
+                backup = get(),
+                friends = get(),
+                preferences = get(),
+                florestaRpc = get(),
+                nodeRestarter = get(),
+            ),
+            watch = AppliedCopyWatch(
+                backup = get(),
+                sharing = get(),
+                friends = get(),
+                preferences = get(),
+                florestaRpc = get(),
+                daemon = get(),
+                nodeRestarter = get(),
+            ),
         )
     }
     single<TorProxyProbe> { Socks5TorProxyProbe() }
