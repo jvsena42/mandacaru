@@ -12,8 +12,12 @@ import com.github.jvsena42.mandacaru.data.PreferencesDataSource
 import com.github.jvsena42.mandacaru.domain.floresta.FlorestaDaemon
 import com.github.jvsena42.mandacaru.domain.floresta.SnapshotCodec
 import com.github.jvsena42.mandacaru.domain.floresta.WalletBirthday
+import com.github.jvsena42.mandacaru.domain.floresta.getInt
+import com.github.jvsena42.mandacaru.domain.floresta.oweRescanOfSkippedBlocks
 import com.github.jvsena42.mandacaru.domain.logs.LogFiles
 import com.github.jvsena42.mandacaru.domain.model.Constants
+import com.github.jvsena42.mandacaru.domain.pubky.AccumulatorCopy
+import com.github.jvsena42.mandacaru.domain.pubky.StartingAccumulator
 import com.github.jvsena42.mandacaru.domain.settings.ELECTRUM_HOST
 import com.github.jvsena42.mandacaru.domain.settings.TorRoute
 import com.github.jvsena42.mandacaru.domain.settings.electrumPortFor
@@ -29,7 +33,8 @@ import com.florestad.Network as FlorestaNetwork
 
 class FlorestaDaemonImpl(
     private val datadir: String,
-    private val preferencesDataSource: PreferencesDataSource
+    private val preferencesDataSource: PreferencesDataSource,
+    private val startingAccumulator: StartingAccumulator = StartingAccumulator { null },
 ) : FlorestaDaemon {
 
     @Volatile private var isRunning = false
@@ -50,27 +55,21 @@ class FlorestaDaemonImpl(
     private suspend fun startLocked() {
         if (isRunning || exiting) return
         runSuspendCatching {
-            val pendingSnapshot = preferencesDataSource
-                .getString(PreferenceKeys.PENDING_UTREEXO_SNAPSHOT, "")
-                .takeIf { it.isNotEmpty() }
             val network = selectedNetwork()
             val filtersStartHeight = filtersStartHeightFor(network)
             val userAgent =
                 "/Floresta:${Constants.FLORESTA_VERSION}/mandacaru:${BuildConfig.VERSION_NAME}/"
-            val builtinSnapshotJson = builtinSnapshotFor(network)
-            val startupSnapshotJson: String? = pendingSnapshot ?: builtinSnapshotJson
-            val snapshotSource = when {
-                pendingSnapshot != null -> "pending"
-                builtinSnapshotJson != null -> "builtin"
-                else -> "floresta-default"
-            }
+            val snapshot = startupSnapshotFor(network)
             val effectiveDataDir = dataDirFor(network)
             val rpcPort = rpcPortFor(network)
-            val assumeUtreexoValue = startupSnapshotJson?.let { toAssumeUtreexoValue(it) }
+            val assumeUtreexoValue = snapshot.json?.let { toAssumeUtreexoValue(it) }
+            if (network == FlorestaNetwork.BITCOIN) {
+                recordStart(assumeUtreexoValue?.height?.toInt() ?: 0, isPubkyCopy = snapshot.source == SOURCE_PUBKY)
+            }
             val torRoute = preferencesDataSource.torRoute()
             Log.i(
                 TAG,
-                "start: snapshotSource=$snapshotSource, " +
+                "start: snapshotSource=${snapshot.source}, " +
                     "snapshotApplied=${assumeUtreexoValue != null}, " +
                     "network=$network, datadir=$effectiveDataDir, rpcPort=$rpcPort, " +
                     "filtersStartHeight=$filtersStartHeight, " +
@@ -98,7 +97,7 @@ class FlorestaDaemonImpl(
             runningDataDir = effectiveDataDir
             runningTorRoute = torRoute
             daemon?.start()
-            Log.i(TAG, "start: Floresta running (snapshotSource=$snapshotSource)")
+            Log.i(TAG, "start: Floresta running (snapshotSource=${snapshot.source})")
             isRunning = true
         }.onFailure { e ->
             Log.e(TAG, "start error: ", e)
@@ -107,6 +106,33 @@ class FlorestaDaemonImpl(
             // a 401 while that server still answers.
             isRunning = false
         }
+    }
+
+    private class StartupSnapshot(val json: String?, val source: String)
+
+    private suspend fun startupSnapshotFor(network: FlorestaNetwork): StartupSnapshot {
+        val pending = preferencesDataSource.getString(PreferenceKeys.PENDING_UTREEXO_SNAPSHOT, "")
+        if (pending.isNotEmpty()) return StartupSnapshot(pending, "pending")
+        val builtin = builtinSnapshotFor(network)
+        val copy = if (network == FlorestaNetwork.BITCOIN) startingAccumulator.find() else null
+        return when {
+            copy != null && copy.isNewerThan(builtin) -> StartupSnapshot(copy.toJson(), SOURCE_PUBKY)
+            builtin != null -> StartupSnapshot(builtin, "builtin")
+            else -> StartupSnapshot(null, "floresta-default")
+        }
+    }
+
+    private fun AccumulatorCopy.isNewerThan(json: String?): Boolean =
+        json == null || height > JSONObject(json).getInt("height")
+
+    /** Runs before the node does, so a crash right after it jumps ahead can't lose the rescan. */
+    private suspend fun recordStart(height: Int, isPubkyCopy: Boolean) {
+        val validated = preferencesDataSource.getInt(PreferenceKeys.NODE_VALIDATED_HEIGHT)
+        if (isPubkyCopy && height > validated) {
+            preferencesDataSource.setString(PreferenceKeys.PUBKY_RESTORED_HEIGHT, height.toString())
+        }
+        preferencesDataSource.setString(PreferenceKeys.NODE_STARTED_FROM_HEIGHT, height.toString())
+        preferencesDataSource.oweRescanOfSkippedBlocks(height)
     }
 
     private suspend fun filtersStartHeightFor(network: FlorestaNetwork): Int? {
@@ -240,6 +266,7 @@ class FlorestaDaemonImpl(
 
     companion object {
         private const val TAG = "FlorestaDaemonImpl"
+        private const val SOURCE_PUBKY = "pubky"
         private const val RPC_COOKIE_FILE = ".cookie"
     }
 }

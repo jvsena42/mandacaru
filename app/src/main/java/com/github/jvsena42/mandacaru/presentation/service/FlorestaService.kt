@@ -30,9 +30,14 @@ import com.github.jvsena42.mandacaru.domain.floresta.computeFilterSyncDecimal
 import com.github.jvsena42.mandacaru.domain.floresta.computeHeaderSyncProgress
 import com.github.jvsena42.mandacaru.domain.floresta.computeRescanProgressDecimal
 import com.github.jvsena42.mandacaru.domain.floresta.isLikelyStalled
+import com.github.jvsena42.mandacaru.domain.floresta.clearOwedRescan
+import com.github.jvsena42.mandacaru.domain.floresta.getInt
 import com.github.jvsena42.mandacaru.domain.floresta.phase
+import com.github.jvsena42.mandacaru.domain.floresta.recordValidated
 import com.github.jvsena42.mandacaru.domain.model.florestaRPC.response.PeerInfoResult
 import com.github.jvsena42.mandacaru.domain.model.florestaRPC.response.Result as BlockchainInfo
+import com.github.jvsena42.mandacaru.domain.pubky.AccumulatorSync
+import com.github.jvsena42.mandacaru.domain.pubky.NodeRestarter
 import com.github.jvsena42.mandacaru.presentation.ui.screens.main.MainActivity
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
@@ -55,6 +60,8 @@ class FlorestaService : Service() {
     private val utreexoBridgeAutoConnect: UtreexoBridgeAutoConnect by inject()
     private val preferencesDataSource: PreferencesDataSource by inject()
     private val networkPolicyManager: NetworkPolicyManager by inject()
+    private val accumulatorSync: AccumulatorSync by inject()
+    private val nodeRestarter: NodeRestarter by inject()
     private val isStopping = AtomicBoolean(false)
     private val exitProcessOnDestroy = AtomicBoolean(false)
     private var notificationPollingJob: Job? = null
@@ -80,12 +87,17 @@ class FlorestaService : Service() {
         private const val COLOR_SYNCED = "#006D37"
         private const val FULL_SYNC_THRESHOLD = 1.0f
         private const val PERCENTAGE_MULTIPLIER = 100
+        private const val MAINNET_CHAIN = "main"
+
+        /** The node's answer to a rescan of an empty wallet. */
+        private const val NO_ADDRESSES = "No addresses to rescan"
     }
 
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
         startForeground(FLORESTA_NOTIFICATION_ID, createNotification())
+        nodeRestarter.restartInBackground = ::restartInBackground
     }
 
     private fun createNotificationChannel() {
@@ -206,6 +218,9 @@ class FlorestaService : Service() {
     }
 
     private suspend fun onBlockchainInfo(info: BlockchainInfo) {
+        if (info.chain == MAINNET_CHAIN) {
+            preferencesDataSource.recordValidated(info.validated, System.currentTimeMillis())
+        }
         val peers = florestaRpc.getPeerInfo().firstOrNull()?.getOrNull()?.result.orEmpty()
         val stalled = isLikelyStalled(
             progress = info.progress,
@@ -244,6 +259,11 @@ class FlorestaService : Service() {
             ioScope.launch { utreexoBridgeAutoConnect.ensureUtreexoPeers() }
         }
 
+        if (info.chain == MAINNET_CHAIN) ioScope.launch {
+            runSuspendCatching { accumulatorSync.onPoll(info, isSynced = snapshot.isChainSynced()) }
+                .onFailure { e -> Log.e(TAG, "Pubky sync failed", e) }
+        }
+
         settleTriggeredRescan(info)
         maybeTriggerWalletRescan(
             snapshot = snapshot,
@@ -254,6 +274,9 @@ class FlorestaService : Service() {
                     filterSyncDecimal >= FULL_SYNC_THRESHOLD,
         )
     }
+
+    private fun SyncSnapshot.isChainSynced(): Boolean =
+        !ibd && progress >= FULL_SYNC_THRESHOLD && !stalled
 
     /**
      * `loaddescriptor` rescans on its own, up to the tip, but changing the
@@ -268,13 +291,10 @@ class FlorestaService : Service() {
      * that keeps failing gives up rather than pinning it there forever.
      */
     private fun maybeTriggerWalletRescan(snapshot: SyncSnapshot, filtersComplete: Boolean) {
-        val chainFullySynced = !snapshot.ibd &&
-                snapshot.progress >= FULL_SYNC_THRESHOLD &&
-                !snapshot.stalled
         // Called unconditionally so the gate keeps tracking how long we have
         // been at the tip, even while no rescan is owed.
         val shouldTrigger = walletRescanGate.shouldTrigger(
-            chainFullySynced = chainFullySynced,
+            chainFullySynced = snapshot.isChainSynced(),
             filtersComplete = filtersComplete,
             rescanInProgress = snapshot.rescanInProgress,
         )
@@ -283,12 +303,16 @@ class FlorestaService : Service() {
 
         ioScope.launch {
             try {
-                Log.i(TAG, "Triggering rescanblockchain after wallet-birthday change")
-                val result = florestaRpc.rescan().firstOrNull()
+                val fromHeight = preferencesDataSource.getInt(PreferenceKeys.WALLET_RESCAN_FROM)
+                Log.i(TAG, "Triggering the owed rescanblockchain from height $fromHeight")
+                val result = florestaRpc.rescan(fromHeight).firstOrNull()
                 if (result?.isSuccess == true) {
                     walletRescanGate.onTriggered()
                     rescanCompletion.onTriggered()
                     Log.i(TAG, "Wallet rescan triggered; flag stays set until it completes")
+                } else if (result?.exceptionOrNull()?.message.orEmpty().contains(NO_ADDRESSES)) {
+                    // Nothing to find: there is no wallet yet, and loading one scans for it.
+                    preferencesDataSource.clearOwedRescan()
                 } else {
                     Log.w(TAG, "rescan failed: ${result?.exceptionOrNull()?.message}")
                     giveUpOnRescanIfExhausted()
@@ -311,7 +335,7 @@ class FlorestaService : Service() {
         when (val outcome = rescanCompletion.onPoll(info.rescanInProgress, info.rescanError)) {
             null -> Unit
             RescanOutcome.Completed -> {
-                preferencesDataSource.setBoolean(PreferenceKeys.WALLET_NEEDS_RESCAN, false)
+                preferencesDataSource.clearOwedRescan()
                 Log.i(TAG, "Wallet rescan completed; flag cleared")
             }
             is RescanOutcome.Failed -> {
@@ -323,7 +347,7 @@ class FlorestaService : Service() {
 
     private suspend fun giveUpOnRescanIfExhausted() {
         if (!walletRescanGate.onFailed()) return
-        preferencesDataSource.setBoolean(PreferenceKeys.WALLET_NEEDS_RESCAN, false)
+        preferencesDataSource.clearOwedRescan()
         Log.w(TAG, "Wallet rescan gave up after repeated failures; flag cleared")
     }
 
@@ -428,6 +452,20 @@ class FlorestaService : Service() {
             exitProcessOnDestroy.set(true)
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
+        }
+    }
+
+    /**
+     * Ends the process with no activity to bring it back: the system starts a sticky service
+     * again, and with it the node.
+     */
+    private fun restartInBackground() {
+        if (!isStopping.compareAndSet(false, true)) return
+        notificationPollingJob?.cancel()
+        ioScope.launch {
+            runSuspendCatching { florestaDaemon.stopForExit() }
+                .onFailure { e -> Log.e(TAG, "Error stopping the node before restart", e) }
+            Process.killProcess(Process.myPid())
         }
     }
 

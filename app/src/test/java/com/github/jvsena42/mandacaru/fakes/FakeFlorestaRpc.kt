@@ -55,7 +55,7 @@ open class FakeFlorestaRpc : FlorestaRpc {
         emit(sendRawTransactionResult)
     }
 
-    override fun rescan(): Flow<Result<JSONObject>> = emptyFlow()
+    override fun rescan(fromHeight: Int): Flow<Result<JSONObject>> = emptyFlow()
 
     override fun loadDescriptor(descriptor: String): Flow<Result<JSONObject>> = flow {
         loadedDescriptors.add(descriptor)

@@ -6,6 +6,11 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.Bundle
 import android.util.Log
+import android.widget.Toast
+import com.github.jvsena42.mandacaru.domain.pubky.NodeRestarter
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.Lifecycle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -105,6 +110,7 @@ class MainActivity : ComponentActivity() {
 
     private var serviceStartRequested = false
     private val daemon: FlorestaDaemon by inject()
+    private val nodeRestarter: NodeRestarter by inject()
 
     private val exitReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -133,6 +139,19 @@ class MainActivity : ComponentActivity() {
         // notification is withheld. Gating here left the node dead for the whole session
         // whenever the user declined.
         startServiceIfNeeded()
+
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                nodeRestarter.foregroundRequests.collect {
+                    Toast.makeText(
+                        applicationContext,
+                        R.string.pubky_restarting,
+                        Toast.LENGTH_LONG,
+                    ).show()
+                    stopNodeAndRestart()
+                }
+            }
+        }
 
         val isColdStart = savedInstanceState == null
         enableEdgeToEdge()

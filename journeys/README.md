@@ -168,6 +168,7 @@ action) on open. The snackbar is part of the Scaffold subtree, so its text and a
 | `button_pubky_sign_in` | "Sign in with Pubky Ring"; absent while Tor is on or off mainnet |
 | `pubky_unavailable` | why the card is paused (Tor) or unavailable (other networks) |
 | `pubky_account` | the signed-in public key |
+| `pubky_sync_status` | the last saved block and, after a restore, the block it continued from |
 | `button_pubky_sign_out` | "Sign out" |
 
 The sign-in sheet (`PubkySignInSheet.kt`) is a `ModalBottomSheet`; its tags surface because it sets

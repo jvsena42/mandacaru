@@ -188,7 +188,7 @@ private class FakeFlorestaRpc(
     }
 
     // Unused methods — fail loudly if the helper starts depending on them.
-    override fun rescan(): Flow<Result<JSONObject>> = TODO("not used")
+    override fun rescan(fromHeight: Int): Flow<Result<JSONObject>> = TODO("not used")
     override fun loadDescriptor(descriptor: String): Flow<Result<JSONObject>> = TODO("not used")
     override fun stop(): Flow<Result<JSONObject>> = TODO("not used")
     override fun getTransaction(txId: String): Flow<Result<GetTransactionResponse>> = TODO("not used")

@@ -45,6 +45,14 @@ class FakePubkyClient : PubkyClient {
     /** Own files by path, and other accounts' as `pubky` + path. */
     val files = mutableMapOf<String, ByteArray>()
     private var signIns = 0
+    var reads = 0
+        private set
+    var writes = 0
+        private set
+    var readFailure: PubkyException? = null
+    var writeFailure: PubkyException? = null
+    var readGate: CompletableDeferred<Unit>? = null
+    var onRead: () -> Unit = {}
 
     override suspend fun startSignIn(capabilities: String): Result<PubkySignIn> {
         signIns++
@@ -61,6 +69,8 @@ class FakePubkyClient : PubkyClient {
     }
     override suspend fun readOwn(path: String, session: PubkySession) = read(path)
     override suspend fun writeOwn(path: String, content: ByteArray, session: PubkySession): Result<Unit> {
+        writes++
+        writeFailure?.let { return Result.failure(it) }
         files[path] = content
         return Result.success(Unit)
     }
@@ -71,6 +81,11 @@ class FakePubkyClient : PubkyClient {
         val prefix = pubky + path
         return Result.success(PubkyPage(files.keys.filter { it.startsWith(prefix) }.map { "pubky://$it" }, null))
     }
-    private fun read(key: String): Result<ByteArray> =
-        files[key]?.let { Result.success(it) } ?: Result.failure(PubkyException.NotFound())
+    private suspend fun read(key: String): Result<ByteArray> {
+        reads++
+        readGate?.await()
+        onRead()
+        readFailure?.let { return Result.failure(it) }
+        return files[key]?.let { Result.success(it) } ?: Result.failure(PubkyException.NotFound())
+    }
 }

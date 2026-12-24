@@ -61,6 +61,11 @@
     <string name="pubky_paused_for_tor">Paused while Tor is on, because Pubky can\'t use Tor yet and would expose your IP address. Turn Tor off to use it.</string>
     <string name="pubky_mainnet_only">Only available on the Bitcoin main network.</string>
     <string name="pubky_signed_in_as">Signed in as</string>
+    <string name="pubky_uploaded">Last saved: block %1$d, %2$s</string>
+    <string name="pubky_not_uploaded">Nothing saved from this device yet. It starts once your node is synced.</string>
+    <string name="pubky_restored">Continued from your saved copy at block %1$d.</string>
+    <string name="pubky_restarting">Restarting to catch up from your saved copy</string>
+    <string name="pubky_access_lost">Your homeserver no longer accepts this sign-in, so you were signed out. Sign in again to keep syncing.</string>
     <string name="pubky_sign_out">Sign out</string>
     <string name="pubky_signed_out_locally">Signed out on this device. The access couldn\'t be ended on your homeserver, so also remove Mandacaru in Pubky Ring.</string>
     <string name="pubky_sheet_title">Scan with Pubky Ring</string>

@@ -5,21 +5,32 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.jvsena42.mandacaru.R
 import com.github.jvsena42.mandacaru.common.CoroutineDispatchers
+import com.github.jvsena42.mandacaru.data.PreferenceKeys
 import com.github.jvsena42.mandacaru.data.PreferencesDataSource
+import com.github.jvsena42.mandacaru.domain.floresta.getInt
 import com.github.jvsena42.mandacaru.domain.pubky.PubkyAccess
 import com.github.jvsena42.mandacaru.domain.pubky.PubkyAccount
 import com.github.jvsena42.mandacaru.domain.pubky.pubkyAccess
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.seconds
 
 data class PubkySettingsUiState(
     val isExpanded: Boolean = false,
     val access: PubkyAccess = PubkyAccess.ALLOWED,
     /** The signed-in public key, or null when signed out. */
     val pubky: String? = null,
+    /** The last block whose accumulator was uploaded, or 0. */
+    val uploadedHeight: Int = 0,
+    val uploadedAt: Long = 0,
+    /** The block the node continued from thanks to the user's copy, or 0. */
+    val restoredHeight: Int = 0,
     val isSigningOut: Boolean = false,
     val signIn: PubkySignInUiState? = null,
     @field:StringRes val notice: Int? = null,
@@ -62,16 +73,55 @@ class PubkySettingsViewModel(
             _uiState.update { it.copy(access = access) }
         }
         viewModelScope.launch(dispatchers.io) {
-            account.session.collect { session ->
+            account.session.collectLatest { session ->
                 _uiState.update { it.copy(pubky = session?.pubky) }
-                if (session != null) closeSheet()
+                if (session == null) {
+                    showLostAccess()
+                    return@collectLatest
+                }
+                closeSheet()
+                while (true) {
+                    loadSyncState()
+                    delay(REFRESH_INTERVAL)
+                }
             }
+        }
+    }
+
+    private fun toggleExpanded() {
+        val isExpanded = _uiState.updateAndGet { it.copy(isExpanded = !it.isExpanded) }.isExpanded
+        if (!isExpanded || _uiState.value.notice != R.string.pubky_access_lost) return
+        // Seen now, so the next launch need not repeat it.
+        viewModelScope.launch(dispatchers.io) {
+            preferencesDataSource.setBoolean(PreferenceKeys.PUBKY_ACCESS_LOST, false)
+        }
+    }
+
+    private suspend fun showLostAccess() {
+        if (!preferencesDataSource.getBoolean(PreferenceKeys.PUBKY_ACCESS_LOST, false)) return
+        _uiState.update { it.copy(notice = R.string.pubky_access_lost) }
+    }
+
+    /** Written by the service, which has no other tie to this screen. */
+    private suspend fun loadSyncState() {
+        val uploadedHeight = preferencesDataSource.getInt(PreferenceKeys.PUBKY_UPLOADED_HEIGHT)
+        val uploadedAt = preferencesDataSource
+            .getString(PreferenceKeys.PUBKY_UPLOADED_AT, "").toLongOrNull() ?: 0
+        // Recorded as the node starts, before it has checked and taken the copy.
+        val restoredHeight = preferencesDataSource.getInt(PreferenceKeys.PUBKY_RESTORED_HEIGHT)
+            .takeIf { preferencesDataSource.getInt(PreferenceKeys.NODE_VALIDATED_HEIGHT) >= it } ?: 0
+        _uiState.update {
+            it.copy(
+                uploadedHeight = uploadedHeight,
+                uploadedAt = uploadedAt,
+                restoredHeight = restoredHeight,
+            )
         }
     }
 
     fun onAction(action: PubkySettingsAction) {
         when (action) {
-            PubkySettingsAction.ToggleExpanded -> _uiState.update { it.copy(isExpanded = !it.isExpanded) }
+            PubkySettingsAction.ToggleExpanded -> toggleExpanded()
             PubkySettingsAction.OnClickSignIn -> signIn()
             PubkySettingsAction.OnDismissSignIn -> closeSheet()
             PubkySettingsAction.OnClickSignOut -> signOut()
@@ -121,5 +171,9 @@ class PubkySettingsViewModel(
             if (isRevoked) R.string.pubky_error_storage else R.string.pubky_error_storage_left
         is PubkyAccount.SignInExpiredException -> R.string.pubky_error_expired
         else -> R.string.pubky_error_connection
+    }
+
+    private companion object {
+        val REFRESH_INTERVAL = 10.seconds
     }
 }
