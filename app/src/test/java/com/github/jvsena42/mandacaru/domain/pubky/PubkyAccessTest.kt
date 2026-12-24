@@ -2,7 +2,6 @@ package com.github.jvsena42.mandacaru.domain.pubky
 
 import com.florestad.Network
 import com.github.jvsena42.mandacaru.data.PreferenceKeys
-import com.github.jvsena42.mandacaru.data.PreferencesDataSource
 import com.github.jvsena42.mandacaru.domain.settings.TorMode
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -39,14 +38,5 @@ class PubkyAccessTest {
             preferences.setString(PreferenceKeys.CURRENT_NETWORK, it.name)
             assertEquals(PubkyAccess.MAINNET_ONLY, preferences.pubkyAccess())
         }
-    }
-
-    private class InMemoryPreferences : PreferencesDataSource {
-        private val values = mutableMapOf<PreferenceKeys, String>()
-        override suspend fun setString(key: PreferenceKeys, value: String) { values[key] = value }
-        override suspend fun getString(key: PreferenceKeys, defaultValue: String) = values[key] ?: defaultValue
-        override suspend fun setBoolean(key: PreferenceKeys, value: Boolean) { values[key] = value.toString() }
-        override suspend fun getBoolean(key: PreferenceKeys, defaultValue: Boolean) =
-            values[key]?.toBoolean() ?: defaultValue
     }
 }

@@ -32,6 +32,7 @@ import com.github.jvsena42.mandacaru.domain.floresta.FlorestaDaemon
 import com.github.jvsena42.mandacaru.domain.geoip.PeerCountryLookup
 import com.github.jvsena42.mandacaru.domain.floresta.UtreexoBridgeAutoConnect
 import com.github.jvsena42.mandacaru.domain.floresta.UtreexoSnapshotService
+import com.github.jvsena42.mandacaru.domain.pubky.PubkyAccount
 import com.github.jvsena42.mandacaru.domain.scan.BdkTransactionDecoder
 import com.github.jvsena42.mandacaru.domain.scan.DefaultDescriptorQrScanner
 import com.github.jvsena42.mandacaru.domain.scan.DefaultQrTransactionScanner
@@ -44,6 +45,7 @@ import com.github.jvsena42.mandacaru.presentation.ui.screens.main.MainViewModel
 import com.github.jvsena42.mandacaru.presentation.ui.screens.node.NodeViewModel
 import com.github.jvsena42.mandacaru.presentation.ui.screens.transaction.TransactionViewModel
 import com.github.jvsena42.mandacaru.presentation.ui.screens.settings.SettingsViewModel
+import com.github.jvsena42.mandacaru.presentation.ui.screens.settings.pubky.PubkySettingsViewModel
 import com.github.jvsena42.mandacaru.presentation.ui.screens.settings.tor.TorSettingsViewModel
 import com.google.gson.Gson
 import org.koin.android.ext.koin.androidContext
@@ -116,6 +118,7 @@ val presentationModule = module {
         )
     }
     viewModel { TorSettingsViewModel(preferencesDataSource = get(), torProxyProbe = get()) }
+    viewModel { PubkySettingsViewModel(account = get(), preferencesDataSource = get()) }
     viewModel { DeveloperLogsViewModel(florestaDaemon = get(), context = androidContext()) }
     viewModel {
         TransactionViewModel(
@@ -180,6 +183,7 @@ val dataModule = module {
             cipher = KeystoreSessionCipher(),
         )
     }
+    single { PubkyAccount(client = get(), sessionStore = get()) }
     single<TorProxyProbe> { Socks5TorProxyProbe() }
     factory<QrTransactionScanner> { DefaultQrTransactionScanner() }
     factory<DescriptorQrScanner> { DefaultDescriptorQrScanner() }

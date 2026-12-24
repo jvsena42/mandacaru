@@ -101,4 +101,11 @@ class QrTransactionScannerTest {
         const val MIN_FRAGMENT_LEN = 10
         const val MAX_PARTS = 200
     }
+
+    @Test
+    fun `a Pubky QR code is named in the error`() {
+        listOf("pubkyauth://signin_grant?caps=x", "PUBKYAUTH:///", "pubky://abc", "pubkyring://x").forEach {
+            assertEquals(ScanState.Error(PUBKY_QR_ERROR), scanner.ingest(it))
+        }
+    }
 }

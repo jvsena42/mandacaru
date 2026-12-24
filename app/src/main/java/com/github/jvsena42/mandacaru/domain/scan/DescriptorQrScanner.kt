@@ -39,6 +39,7 @@ class DefaultDescriptorQrScanner : DescriptorQrScanner {
         val text = raw.trim()
         if (text.isEmpty()) return DescriptorScanState.Idle
         return when {
+            isPubkyQrCode(text) -> failWith(PUBKY_QR_ERROR)
             text.startsWith(UR_PREFIX, ignoreCase = true) -> ingestUr(text)
             text.startsWith(BBQR_PREFIX) -> ingestBbqr(text)
             else -> ingestSingleFrame(text)

@@ -1,0 +1,211 @@
+package com.github.jvsena42.mandacaru.presentation.ui.screens.settings.pubky
+
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CloudSync
+import androidx.compose.material.icons.outlined.Devices
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Restore
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.fromHtml
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.dp
+import com.github.jvsena42.mandacaru.R
+import com.github.jvsena42.mandacaru.domain.pubky.PubkyAccess
+import com.github.jvsena42.mandacaru.presentation.ui.screens.settings.SectionCard
+import com.github.jvsena42.mandacaru.presentation.ui.theme.MandacaruTheme
+
+@Composable
+internal fun PubkySettingsSection(
+    state: PubkySettingsUiState,
+    onAction: (PubkySettingsAction) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    SectionCard(
+        title = stringResource(R.string.pubky_title),
+        icon = Icons.Outlined.CloudSync,
+        isExpanded = state.isExpanded,
+        onToggle = { onAction(PubkySettingsAction.ToggleExpanded) },
+        modifier = modifier,
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            when (state.access) {
+                PubkyAccess.ALLOWED -> Unit
+                PubkyAccess.PAUSED_FOR_TOR -> Unavailable(R.string.pubky_paused_for_tor)
+                PubkyAccess.MAINNET_ONLY -> Unavailable(R.string.pubky_mainnet_only)
+            }
+            if (state.pubky != null) {
+                SignedIn(pubky = state.pubky, isSigningOut = state.isSigningOut, onAction = onAction)
+            } else {
+                SignedOut(canSignIn = state.access == PubkyAccess.ALLOWED, onAction = onAction)
+            }
+            state.notice?.let {
+                Text(
+                    text = stringResource(it),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+        }
+    }
+
+    state.signIn?.let {
+        PubkySignInSheet(
+            state = it,
+            onRetry = { onAction(PubkySettingsAction.OnClickSignIn) },
+            onDismiss = { onAction(PubkySettingsAction.OnDismissSignIn) },
+        )
+    }
+}
+
+@Composable
+private fun Unavailable(@StringRes message: Int) {
+    Text(
+        text = stringResource(message),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.error,
+        modifier = Modifier.testTag("pubky_unavailable"),
+    )
+}
+
+@Composable
+private fun SignedOut(canSignIn: Boolean, onAction: (PubkySettingsAction) -> Unit) {
+    Text(
+        text = stringResource(R.string.pubky_subtitle),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Benefit(Icons.Outlined.Restore, R.string.pubky_benefit_restore)
+    Benefit(Icons.Outlined.Devices, R.string.pubky_benefit_devices)
+    Benefit(Icons.Outlined.Lock, R.string.pubky_benefit_wallet)
+    if (!canSignIn) return
+    Button(
+        onClick = { onAction(PubkySettingsAction.OnClickSignIn) },
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("button_pubky_sign_in"),
+    ) {
+        Text(stringResource(R.string.pubky_sign_in))
+    }
+    NoAccountHint()
+}
+
+@Composable
+private fun Benefit(icon: ImageVector, @StringRes text: Int) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(20.dp),
+        )
+        Text(text = stringResource(text), style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+/** Where to get an account and Pubky Ring, with each name opening its website. */
+@Composable
+internal fun NoAccountHint(modifier: Modifier = Modifier) {
+    val html = stringResource(R.string.pubky_no_account)
+    val linkColor = MaterialTheme.colorScheme.primary
+    val text = remember(html, linkColor) {
+        AnnotatedString.fromHtml(
+            htmlString = html,
+            linkStyles = TextLinkStyles(
+                SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline),
+            ),
+        )
+    }
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun SignedIn(
+    pubky: String,
+    isSigningOut: Boolean,
+    onAction: (PubkySettingsAction) -> Unit,
+) {
+    Text(
+        text = stringResource(R.string.pubky_signed_in_as),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Text(
+        text = pubky,
+        style = MaterialTheme.typography.bodyMedium,
+        fontFamily = FontFamily.Monospace,
+        modifier = Modifier.testTag("pubky_account"),
+    )
+    OutlinedButton(
+        onClick = { onAction(PubkySettingsAction.OnClickSignOut) },
+        enabled = !isSigningOut,
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("button_pubky_sign_out"),
+    ) {
+        Text(stringResource(R.string.pubky_sign_out))
+    }
+}
+
+@PreviewLightDark
+@Composable
+private fun SignedOutPreview() {
+    MandacaruTheme {
+        Surface {
+            PubkySettingsSection(state = PubkySettingsUiState(isExpanded = true), onAction = {})
+        }
+    }
+}
+
+@PreviewLightDark
+@Composable
+private fun SignedInPreview() {
+    MandacaruTheme {
+        Surface {
+            PubkySettingsSection(
+                state = PubkySettingsUiState(
+                    isExpanded = true,
+                    pubky = "o4dksfbqk85ogzdb5osziw6befigbuxmuxkuxq8434q89uj56uyy",
+                ),
+                onAction = {},
+            )
+        }
+    }
+}
