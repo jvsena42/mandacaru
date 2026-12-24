@@ -145,6 +145,34 @@ class AccumulatorSyncTest {
     }
 
     @Test
+    fun `a copy found while headers load is used as soon as its header is there`() = runTest {
+        client.files[path] = accumulatorText(1_500).encodeToByteArray()
+        behindPoll(validated = 1_000, height = 1_200)
+        behindPoll(validated = 1_000, height = 1_499)
+        assertEquals(0, restarts)
+        behindPoll(validated = 1_000, height = 1_500)
+        assertEquals(1, restarts)
+    }
+
+    @Test
+    fun `a copy deleted while its header was awaited is not used`() = runTest {
+        client.files[path] = accumulatorText(1_500).encodeToByteArray()
+        behindPoll(validated = 1_000, height = 1_200)
+        client.files.clear()
+        behindPoll(validated = 1_000, height = 1_500)
+        assertEquals(0, restarts)
+    }
+
+    @Test
+    fun `waiting for a header does not look again before it is there`() = runTest {
+        client.files[path] = accumulatorText(1_500).encodeToByteArray()
+        behindPoll(validated = 1_000, height = 1_200)
+        val reads = client.reads
+        repeat(5) { behindPoll(validated = 1_000, height = 1_300 + it) }
+        assertEquals(reads, client.reads)
+    }
+
+    @Test
     fun `a failed upload is made up for by the next block`() = runTest {
         client.writeFailure = PubkyException.Failed("offline")
         syncedPoll(1_000)

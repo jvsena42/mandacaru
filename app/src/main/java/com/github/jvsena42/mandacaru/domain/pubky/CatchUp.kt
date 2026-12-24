@@ -27,6 +27,12 @@ class CatchUp(
     private var nextDiscovery: TimeMark? = null
     private var asked: Pair<String, Boolean>? = null
 
+    /**
+     * The block of a newer copy that the node had no header for yet. Only the height is kept: by
+     * the time the header is there, the copy may have been deleted or turned out to be wrong.
+     */
+    private var waitingFor: Int? = null
+
     fun reset() {
         asked = null
     }
@@ -34,7 +40,8 @@ class CatchUp(
     suspend fun onBehind(info: BlockchainInfo, account: String) {
         askAgainIfChanged(account)
         if (!mayRestart(info)) return
-        if (nextLookup?.hasPassedNow() == false) return
+        val isHeaderThere = waitingFor?.let { info.height >= it } == true
+        if (!isHeaderThere && nextLookup?.hasPassedNow() == false) return
         val own = backup.read()
         val shared = friends.lookUp(account)
         val isComplete = own.isSuccess && shared.isSuccess
@@ -46,10 +53,11 @@ class CatchUp(
             preferences.getInt(PreferenceKeys.NODE_STARTED_FROM_HEIGHT),
             preferences.getInt(PreferenceKeys.PUBKY_RESTARTED_FOR),
         )
-        val best = rankCopies(own.getOrNull(), shared.getOrDefault(emptyList()))
+        val newer = rankCopies(own.getOrNull(), shared.getOrDefault(emptyList()))
             .filter { it.copy.height - reached >= MIN_LEAD_TO_RESTART }
-            .firstOrNull { isInBestChain(it.copy, info) }
-            ?: return
+        val (known, unknown) = newer.partition { it.copy.height <= info.height }
+        waitingFor = unknown.minOfOrNull { it.copy.height }
+        val best = known.firstOrNull { isInBestChain(it.copy) } ?: return
         Log.i(TAG, "Restarting to continue from block ${best.copy.height} instead of ${info.validated}")
         backup.applyAtNextStart(best)
         preferences.setString(PreferenceKeys.PUBKY_RESTARTED_FOR, best.copy.height.toString())
@@ -70,6 +78,7 @@ class CatchUp(
         if (question == asked) return
         asked = question
         nextLookup = null
+        waitingFor = null
         nextDiscovery = null
     }
 
@@ -88,10 +97,12 @@ class CatchUp(
         return restartedAt == null || now() - restartedAt !in 0..<MIN_TIME_BETWEEN_RESTARTS.inWholeMilliseconds
     }
 
-    /** A block the node has no header for yet has to wait: it may not exist. */
-    private suspend fun isInBestChain(copy: AccumulatorCopy, info: BlockchainInfo): Boolean =
-        copy.height <= info.height &&
-            florestaRpc.getBlockHash(copy.height).firstOrNull()?.getOrNull()?.result == copy.blockHash
+    private suspend fun isInBestChain(copy: AccumulatorCopy): Boolean {
+        val block = florestaRpc.getBlockHash(copy.height).firstOrNull()?.getOrNull()?.result
+        // The node didn't answer, which says nothing about the copy.
+        if (block == null) nextLookup = timeSource.markNow() + RETRY_INTERVAL
+        return block == copy.blockHash
+    }
 
     private companion object {
         const val TAG = "CatchUp"
