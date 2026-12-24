@@ -4,6 +4,7 @@ import android.text.format.DateUtils
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CloudSync
 import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.Lock
@@ -20,9 +20,9 @@ import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material3.Button
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -36,10 +36,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.fromHtml
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.PreviewLightDark
@@ -57,7 +57,7 @@ internal fun PubkySettingsSection(
 ) {
     SectionCard(
         title = stringResource(R.string.pubky_title),
-        icon = Icons.Outlined.CloudSync,
+        icon = ImageVector.vectorResource(R.drawable.ic_pubky),
         isExpanded = state.isExpanded,
         onToggle = { onAction(PubkySettingsAction.ToggleExpanded) },
         modifier = modifier,
@@ -187,18 +187,16 @@ private fun SignedIn(
     state: PubkySettingsUiState,
     onAction: (PubkySettingsAction) -> Unit,
 ) {
-    Text(
-        text = stringResource(R.string.pubky_signed_in_as),
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    Text(
-        text = pubky,
-        style = MaterialTheme.typography.bodyMedium,
-        fontFamily = FontFamily.Monospace,
-        modifier = Modifier.testTag("pubky_account"),
-    )
     SyncStatus(state)
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    FriendsSwitches(state = state, onAction = onAction)
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    Account(pubky = pubky, state = state, onAction = onAction)
+    if (state.isConfirmingDelete) DeleteConfirmDialog(onAction)
+}
+
+@Composable
+private fun FriendsSwitches(state: PubkySettingsUiState, onAction: (PubkySettingsAction) -> Unit) {
     ToggleRow(
         title = R.string.pubky_share,
         description = R.string.pubky_share_description,
@@ -226,31 +224,52 @@ private fun SignedIn(
             color = MaterialTheme.colorScheme.error,
         )
     }
-    OutlinedButton(
-        onClick = { onAction(PubkySettingsAction.OnClickSignOut) },
-        enabled = !state.isLeaving,
-        shape = RoundedCornerShape(12.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("button_pubky_sign_out"),
+}
+
+@Composable
+private fun Account(
+    pubky: String,
+    state: PubkySettingsUiState,
+    onAction: (PubkySettingsAction) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        Text(text = stringResource(R.string.pubky_account), style = MaterialTheme.typography.bodyLarge)
         Text(
-            stringResource(
-                if (state.isSigningOut) R.string.pubky_signing_out else R.string.pubky_sign_out,
-            ),
+            text = pubky.shortened(),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testTag("pubky_account"),
         )
     }
-    TextButton(
-        onClick = { onAction(PubkySettingsAction.OnClickDelete) },
-        enabled = !state.isLeaving && state.access == PubkyAccess.ALLOWED,
-        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("button_pubky_delete"),
-    ) {
-        Text(stringResource(if (state.isDeleting) R.string.pubky_deleting else R.string.pubky_delete))
+    // In line with the text above, which a text button's own padding would break.
+    val padding = PaddingValues(vertical = 8.dp)
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        TextButton(
+            onClick = { onAction(PubkySettingsAction.OnClickSignOut) },
+            enabled = !state.isLeaving,
+            contentPadding = padding,
+            modifier = Modifier.testTag("button_pubky_sign_out"),
+        ) {
+            Text(
+                stringResource(
+                    if (state.isSigningOut) R.string.pubky_signing_out else R.string.pubky_sign_out,
+                ),
+            )
+        }
+        TextButton(
+            onClick = { onAction(PubkySettingsAction.OnClickDelete) },
+            enabled = !state.isLeaving && state.access == PubkyAccess.ALLOWED,
+            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            contentPadding = padding,
+            modifier = Modifier.testTag("button_pubky_delete"),
+        ) {
+            Text(stringResource(if (state.isDeleting) R.string.pubky_deleting else R.string.pubky_delete))
+        }
     }
-    if (state.isConfirmingDelete) DeleteConfirmDialog(onAction)
 }
 
 @Composable
@@ -291,11 +310,7 @@ private fun ToggleRow(
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(text = stringResource(title), style = MaterialTheme.typography.bodyLarge)
-            Text(
-                text = stringResource(description),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Detail(stringResource(description))
         }
         Switch(
             checked = isChecked,
@@ -306,40 +321,51 @@ private fun ToggleRow(
     }
 }
 
+/** The saved block comes first: it is what the user opens the card for. */
 @Composable
 private fun SyncStatus(state: PubkySettingsUiState) {
+    val isSaved = state.uploadedHeight > 0
     Column(
         modifier = Modifier.testTag("pubky_sync_status"),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(
-            text = if (state.uploadedHeight > 0) {
-                stringResource(
-                    R.string.pubky_uploaded,
-                    state.uploadedHeight,
-                    DateUtils.getRelativeTimeSpanString(state.uploadedAt).toString(),
-                )
+            text = if (isSaved) {
+                stringResource(R.string.pubky_uploaded, state.uploadedHeight)
             } else {
                 stringResource(R.string.pubky_not_uploaded)
             },
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.titleMedium,
         )
-        if (state.restoredHeight > 0) {
-            Text(
-                text = if (state.restoredFrom == null) {
-                    stringResource(R.string.pubky_restored, state.restoredHeight)
-                } else {
-                    stringResource(
-                        R.string.pubky_restored_from_friend,
-                        state.restoredFrom,
-                        state.restoredHeight,
-                    )
-                },
-                style = MaterialTheme.typography.bodyMedium,
+        Detail(
+            if (isSaved) {
+                DateUtils.getRelativeTimeSpanString(state.uploadedAt).toString()
+            } else {
+                stringResource(R.string.pubky_not_uploaded_detail)
+            },
+        )
+        // Only a friend's copy is news: the node took it on trust.
+        if (state.restoredHeight > 0 && state.restoredFrom != null) {
+            Detail(
+                stringResource(R.string.pubky_restored_from_friend, state.restoredFrom, state.restoredHeight),
             )
         }
     }
 }
+
+@Composable
+private fun Detail(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+/** Enough of a public key to tell one account from another. */
+private fun String.shortened() = "${take(KEY_EDGE)}…${takeLast(KEY_EDGE)}"
+
+private const val KEY_EDGE = 8
 
 @PreviewLightDark
 @Composable

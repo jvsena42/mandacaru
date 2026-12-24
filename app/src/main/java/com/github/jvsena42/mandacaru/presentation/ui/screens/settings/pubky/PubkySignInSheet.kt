@@ -84,7 +84,6 @@ internal fun PubkySignInSheet(
                 state.link != null -> SignInRequest(link = state.link)
                 else -> CircularProgressIndicator(modifier = Modifier.padding(48.dp))
             }
-            NoAccountHint()
         }
     }
 }

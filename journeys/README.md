@@ -167,12 +167,12 @@ action) on open. The snackbar is part of the Scaffold subtree, so its text and a
 |-------------|---------|
 | `button_pubky_sign_in` | "Sign in with Pubky Ring"; absent while Tor is on or off mainnet |
 | `pubky_unavailable` | why the card is paused (Tor) or unavailable (other networks) |
-| `pubky_account` | the signed-in public key |
-| `pubky_sync_status` | the last saved block and, after a restore, the block it continued from |
+| `pubky_account` | the signed-in public key, shortened |
+| `pubky_sync_status` | the last saved block and, after using a friend's copy, whose it was |
 | `toggle_pubky_use_friends` | "Use friends' accumulators" |
-| `toggle_pubky_sharing` | "Share publicly with friends" |
+| `toggle_pubky_sharing` | "Share publicly" |
 | `button_pubky_sign_out` | "Sign out" |
-| `button_pubky_delete` | "Delete data from Pubky"; asks first, then deletes both copies and signs out |
+| `button_pubky_delete` | "Delete data"; asks first, then deletes both copies and signs out |
 
 The sign-in sheet (`PubkySignInSheet.kt`) is a `ModalBottomSheet`; its tags surface because it sets
 `testTagsAsResourceId` itself: `pubky_sign_in_qr`, `button_pubky_open_ring` (only with Pubky Ring
