@@ -16,15 +16,15 @@
       </trusted-artifacts>
    </configuration>
    <components>
-      <component group="io.github.jvsena42" name="floresta-mandacaru-ffi" version="0.1.0">
-         <artifact name="floresta-mandacaru-ffi-0.1.0.aar">
-            <sha256 value="1bf0cac2e8954dd579c7e899e3eb1a2c4620e7026018ffa969a4d48f97a55e43" origin="Attested release v0.1.0"/>
+      <component group="io.github.jvsena42" name="floresta-mandacaru-ffi" version="0.1.1">
+         <artifact name="floresta-mandacaru-ffi-0.1.1.aar">
+            <sha256 value="949a11800db1b01dc54e3250619c13553e50f79104a260f2b3353ea5f8b7a273" origin="Attested release v0.1.1"/>
          </artifact>
-         <artifact name="floresta-mandacaru-ffi-0.1.0.module">
-            <sha256 value="e2e6303b120083e378290afe858ea6a3c3b63549448c328fdcdab03e70cdccc6" origin="Attested release v0.1.0"/>
+         <artifact name="floresta-mandacaru-ffi-0.1.1.module">
+            <sha256 value="7b1e29fc31aa42cab0d70f28673ce7b73c7d1719c09cfd38f6166bd35b01d5c3" origin="Attested release v0.1.1"/>
          </artifact>
-         <artifact name="floresta-mandacaru-ffi-0.1.0.pom">
-            <sha256 value="ee3bb0023af97f43ef0ccccf12d53f98a70805f75fdc555448d6092767a41512" origin="Attested release v0.1.0"/>
+         <artifact name="floresta-mandacaru-ffi-0.1.1.pom">
+            <sha256 value="6b294f1472c53bcafee2ab2f9d35f65040c8e2240b67f33968ee2f477d649b9d" origin="Attested release v0.1.1"/>
          </artifact>
       </component>
    </components>
