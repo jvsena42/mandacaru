@@ -7,7 +7,7 @@
     <action>Launch Mandacaru and open the Settings tab</action>
     <action>Tap "Sync with Pubky" and verify the card lists the benefits and shows "button_pubky_sign_in"</action>
     <action>Verify "pubky.app" and "Pubky Ring" are links in the text below the button</action>
-    <action>Tap "button_pubky_sign_in" and verify a sheet titled "Scan with Pubky Ring" shows "pubky_sign_in_qr" within 15 seconds</action>
+    <action>Tap "button_pubky_sign_in" and verify a sheet titled "Sign in with Pubky Ring" shows "pubky_sign_in_qr" within 15 seconds</action>
     <action>Verify "button_pubky_open_ring" is shown only if Pubky Ring (to.pubky.ring) is installed</action>
     <action>Swipe the sheet away and verify the card still shows "button_pubky_sign_in" and no error</action>
   </actions>
