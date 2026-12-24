@@ -11,6 +11,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
@@ -30,6 +32,8 @@ class AccumulatorBackup(
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ) : StartingAccumulator {
+    // Keeps an upload from bringing back a copy the user just deleted.
+    private val mutex = Mutex()
 
     /** The stored copy, or null when there is none or nobody is signed in. */
     suspend fun read(): Result<AccumulatorCopy?> {
@@ -44,10 +48,25 @@ class AccumulatorBackup(
         )
     }
 
-    suspend fun write(copy: AccumulatorCopy): Result<Unit> {
-        val session = sessionStore.current() ?: return Result.failure(PubkyException.SessionRejected())
-        return client.writeOwn(PATH, copy.text.encodeToByteArray(), session)
+    suspend fun write(copy: AccumulatorCopy): Result<Unit> = mutex.withLock {
+        val session = sessionStore.current()
+            ?: return@withLock Result.failure(PubkyException.SessionRejected())
+        client.writeOwn(PATH, copy.text.encodeToByteArray(), session)
             .onFailure { onFailure(it, session) }
+    }
+
+    /** Deletes [session]'s stored copy and, once it is gone, has [signOut] end the uploads. */
+    suspend fun deleteAnd(
+        session: PubkySession,
+        signOut: suspend () -> Boolean,
+    ): Result<Boolean> = mutex.withLock {
+        // It may have ended while waiting for an upload. The copy is still there then.
+        if (sessionStore.current() != session) {
+            return@withLock Result.failure(PubkyException.SessionRejected())
+        }
+        val failure = client.deleteOwn(PATH, session).exceptionOrNull()
+        if (failure != null && failure !is PubkyException.NotFound) return@withLock Result.failure(failure)
+        Result.success(signOut())
     }
 
     /**
@@ -90,7 +109,8 @@ class AccumulatorBackup(
         }
     }
 
-    private suspend fun onFailure(error: Throwable, session: PubkySession) {
+    /** Signs out locally if [error] says that the homeserver no longer accepts [session]. */
+    suspend fun onFailure(error: Throwable, session: PubkySession) {
         Log.w(TAG, "The homeserver refused or did not answer: ${error.javaClass.simpleName}")
         if (error !is PubkyException.SessionRejected || sessionStore.current() != session) return
         // First, because the settings screen reads it as soon as the session is gone.

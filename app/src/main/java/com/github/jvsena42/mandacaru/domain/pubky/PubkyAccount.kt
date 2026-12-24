@@ -29,6 +29,8 @@ class PubkyAccount(
     private val client: PubkyClient,
     private val sessionStore: PubkySessionStore,
     private val preferences: PreferencesDataSource,
+    private val sharing: AccumulatorSharing,
+    private val backup: AccumulatorBackup,
 ) {
     val session: Flow<PubkySession?> = sessionStore.session
 
@@ -92,6 +94,7 @@ class PubkyAccount(
 
     private suspend fun store(session: PubkySession): Result<Unit> {
         forgetSyncState()
+        sharing.expectLeftovers(session)
         return sessionStore.save(session)
     }
 
@@ -107,12 +110,33 @@ class PubkyAccount(
     /**
      * Signs out on this device in every case. Returns false when the homeserver could not be told,
      * so Mandacaru stays listed in Pubky Ring until the user removes it there.
+     *
+     * The local session goes last: cut short, the user is still signed in and can do it again,
+     * rather than left with a public copy or an open session that nobody can end.
      */
     suspend fun signOut(): Boolean = withContext(NonCancellable) {
         val session = sessionStore.current() ?: return@withContext true
+        sharing.setOn(false)
+        sharing.withdrawIfOff()
+        val isRevoked = revoke(session)
         sessionStore.clear()
         forgetSyncState()
-        revoke(session)
+        isRevoked
+    }
+
+    /**
+     * Deletes everything the app saved on the homeserver and signs out, because the next block
+     * would save it again. When something could not be deleted it fails, still signed in to retry
+     * unless the session was rejected. Otherwise returns what [signOut] does.
+     */
+    suspend fun deleteData(): Result<Boolean> = withContext(NonCancellable) {
+        val session = sessionStore.current()
+            ?: return@withContext Result.failure(PubkyException.SessionRejected())
+        val result = sharing.delete(session).fold(
+            onSuccess = { backup.deleteAnd(session) { signOut() } },
+            onFailure = { Result.failure(it) },
+        )
+        result.onFailure { backup.onFailure(it, session) }
     }
 
     /** What was synced belongs to the account it was synced with. */
@@ -124,6 +148,8 @@ class PubkyAccount(
             PreferenceKeys.PUBKY_UPLOADED_HEIGHT,
             PreferenceKeys.PUBKY_UPLOADED_AT,
             PreferenceKeys.PUBKY_ACCESS_LOST,
+            PreferenceKeys.PUBKY_SHARING,
+            PreferenceKeys.PUBKY_SHARED_HEIGHT,
         ).forEach { preferences.setString(it, "") }
     }
 

@@ -6,6 +6,8 @@ import com.github.jvsena42.mandacaru.common.CoroutineDispatchers
 import com.github.jvsena42.mandacaru.data.PreferenceKeys
 import com.github.jvsena42.mandacaru.data.pubky.PubkyException
 import com.github.jvsena42.mandacaru.data.pubky.PubkySignInStatus
+import com.github.jvsena42.mandacaru.domain.pubky.AccumulatorBackup
+import com.github.jvsena42.mandacaru.domain.pubky.AccumulatorSharing
 import com.github.jvsena42.mandacaru.domain.pubky.FakePubkyClient
 import com.github.jvsena42.mandacaru.domain.pubky.FakePubkySessionStore
 import com.github.jvsena42.mandacaru.domain.pubky.InMemoryPreferences
@@ -15,16 +17,17 @@ import com.github.jvsena42.mandacaru.domain.pubky.PubkySession
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
-import kotlinx.coroutines.cancel
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -34,6 +37,7 @@ class PubkySettingsViewModelTest {
     private val client = FakePubkyClient()
     private val store = FakePubkySessionStore()
     private val preferences = InMemoryPreferences()
+    private val sharing = AccumulatorSharing(client, store, preferences)
     private val session = PubkySession("abc", "secret", listOf("/priv/mandacaru/:rw", "/pub/mandacaru/:rw"))
 
     @Before
@@ -43,7 +47,8 @@ class PubkySettingsViewModelTest {
     fun tearDown() = Dispatchers.resetMain()
 
     private fun viewModel() = PubkySettingsViewModel(
-        account = PubkyAccount(client, store, preferences),
+        account = PubkyAccount(client, store, preferences, sharing, AccumulatorBackup(client, store, preferences)),
+        sharing = sharing,
         preferencesDataSource = preferences,
         dispatchers = CoroutineDispatchers(io = dispatcher, default = dispatcher),
     )
@@ -128,6 +133,90 @@ class PubkySettingsViewModelTest {
         store.clear()
         runCurrent()
         assertEquals(R.string.pubky_access_lost, vm.uiState.value.notice)
+    }
+
+    @Test
+    fun `quick taps on sharing keep the last one`() = runTest(dispatcher) {
+        store.session.value = session
+        val vm = viewModel()
+        runCurrent()
+        listOf(true, false, true).forEach { vm.onAction(PubkySettingsAction.OnToggleSharing(it)) }
+        runCurrent()
+        assertTrue(sharing.isOn())
+        assertTrue(vm.uiState.value.isSharing)
+        vm.viewModelScope.cancel()
+    }
+
+    @Test
+    fun `a copy left public is still mentioned signed out`() = runTest(dispatcher) {
+        preferences.setString(PreferenceKeys.PUBKY_PUBLIC_COPIES, "abc")
+        val vm = viewModel()
+        runCurrent()
+        assertTrue(vm.uiState.value.isWithdrawalPending)
+    }
+
+    @Test
+    fun `deletes the data only once confirmed`() = runTest(dispatcher) {
+        store.session.value = session
+        client.files["/priv/mandacaru/mainnet-accumulator"] = byteArrayOf()
+        val vm = viewModel()
+        runCurrent()
+        vm.onAction(PubkySettingsAction.OnClickDelete)
+        runCurrent()
+        assertTrue(vm.uiState.value.isConfirmingDelete)
+        assertEquals(1, client.files.size)
+        vm.onAction(PubkySettingsAction.OnConfirmDelete)
+        runCurrent()
+        assertTrue(client.files.isEmpty())
+        assertNull(vm.uiState.value.pubky)
+        assertFalse(vm.uiState.value.isLeaving)
+        assertNull(vm.uiState.value.notice)
+    }
+
+    @Test
+    fun `says why the data could not be deleted`() = runTest(dispatcher) {
+        store.session.value = session
+        sharing.setOn(true)
+        client.deleteFailure = PubkyException.Failed("offline")
+        val vm = viewModel()
+        runCurrent()
+        vm.onAction(PubkySettingsAction.OnConfirmDelete)
+        runCurrent()
+        assertEquals(R.string.pubky_delete_failed, vm.uiState.value.notice)
+        assertEquals("abc", vm.uiState.value.pubky)
+        assertFalse(vm.uiState.value.isSharing)
+
+        client.deleteFailure = PubkyException.SessionRejected()
+        vm.onAction(PubkySettingsAction.OnConfirmDelete)
+        runCurrent()
+        assertEquals(R.string.pubky_delete_access_lost, vm.uiState.value.notice)
+        assertNull(vm.uiState.value.pubky)
+    }
+
+    @Test
+    fun `losing the access later replaces the notice of a failed delete`() = runTest(dispatcher) {
+        store.session.value = session
+        client.deleteFailure = PubkyException.Failed("offline")
+        val vm = viewModel()
+        runCurrent()
+        vm.onAction(PubkySettingsAction.OnConfirmDelete)
+        runCurrent()
+        preferences.setBoolean(PreferenceKeys.PUBKY_ACCESS_LOST, true)
+        store.clear()
+        runCurrent()
+        assertEquals(R.string.pubky_access_lost, vm.uiState.value.notice)
+    }
+
+    @Test
+    fun `an open delete dialog does not outlive the session`() = runTest(dispatcher) {
+        store.session.value = session
+        val vm = viewModel()
+        runCurrent()
+        vm.onAction(PubkySettingsAction.OnClickDelete)
+        store.clear()
+        runCurrent()
+        assertFalse(vm.uiState.value.isConfirmingDelete)
+        vm.viewModelScope.cancel()
     }
 
     @Test

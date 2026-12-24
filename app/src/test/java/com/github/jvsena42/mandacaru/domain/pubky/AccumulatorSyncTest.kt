@@ -34,8 +34,10 @@ class AccumulatorSyncTest {
     private var restarts = 0
     private val restarter = NodeRestarter().apply { restartInBackground = { restarts++ } }
     private val backup = AccumulatorBackup(client, store, preferences, TestScope())
+    private val sharing = AccumulatorSharing(client, store, preferences)
     private val sync = AccumulatorSync(
-        backup, store, preferences, rpc, UtreexoSnapshotService(daemon), restarter, time,
+        backup, sharing, store, preferences,
+        ConfirmedExports(rpc, UtreexoSnapshotService(daemon)), restarter, time,
     ) { 42 }
 
     /** A poll of a node synced to [height]. */
@@ -155,6 +157,46 @@ class AccumulatorSyncTest {
         time += 1.minutes
         syncedPoll(1_004)
         assertEquals(1_002, stored())
+    }
+
+    @Test
+    fun `the public copy exists only while sharing is on`() = runTest {
+        val public = "/pub/mandacaru/mainnet-accumulator"
+        syncedPoll(1_000)
+        syncedPoll(1_002)
+        assertNull(client.files[public])
+        sharing.setOn(true)
+        syncedPoll(1_004)
+        assertEquals(accumulatorText(1_002), client.files[public]?.decodeToString())
+        sharing.setOn(false)
+        client.deleteFailure = PubkyException.Failed("offline")
+        syncedPoll(1_006)
+        assertEquals("still there", accumulatorText(1_002), client.files[public]?.decodeToString())
+        client.deleteFailure = null
+        syncedPoll(1_006)
+        assertNull(client.files[public])
+        assertEquals(1_004, stored())
+    }
+
+    @Test
+    fun `turning sharing on publishes the copy that is already saved`() = runTest {
+        syncedPoll(1_000)
+        syncedPoll(1_002)
+        assertEquals(1_000, stored())
+        sharing.setOn(true)
+        syncedPoll(1_002)
+        assertEquals(accumulatorText(1_000), client.files["/pub/mandacaru/mainnet-accumulator"]?.decodeToString())
+        assertEquals("one each", 2, client.writes)
+        syncedPoll(1_002)
+        assertEquals(2, client.writes)
+    }
+
+    @Test
+    fun `leftovers are deleted by the first poll, also while the node is behind`() = runTest {
+        client.files["/pub/mandacaru/mainnet-accumulator"] = byteArrayOf()
+        sharing.expectLeftovers(session)
+        behindPoll(validated = 1_000)
+        assertTrue(client.files.isEmpty())
     }
 
     @Test

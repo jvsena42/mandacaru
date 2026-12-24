@@ -17,12 +17,15 @@ import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -71,15 +74,26 @@ internal fun PubkySettingsSection(
             } else {
                 SignedOut(canSignIn = state.access == PubkyAccess.ALLOWED, onAction = onAction)
             }
-            state.notice?.let {
-                Text(
-                    text = stringResource(it),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
+            if (state.isWithdrawalPending) Warning(state.withdrawalWarning())
+            state.notice?.let { Warning(it) }
         }
     }
+}
+
+@StringRes
+private fun PubkySettingsUiState.withdrawalWarning(): Int = when {
+    pubky == null -> R.string.pubky_signed_out_still_public
+    access == PubkyAccess.ALLOWED -> R.string.pubky_withdrawal_pending
+    else -> R.string.pubky_withdrawal_paused
+}
+
+@Composable
+private fun Warning(@StringRes message: Int) {
+    Text(
+        text = stringResource(message),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error,
+    )
 }
 
 @Composable
@@ -182,15 +196,91 @@ private fun SignedIn(
         modifier = Modifier.testTag("pubky_account"),
     )
     SyncStatus(state)
+    ToggleRow(
+        title = R.string.pubky_share,
+        description = R.string.pubky_share_description,
+        isChecked = state.isSharing,
+        isEnabled = !state.isLeaving,
+        tag = "toggle_pubky_sharing",
+        onToggle = { onAction(PubkySettingsAction.OnToggleSharing(it)) },
+    )
     OutlinedButton(
         onClick = { onAction(PubkySettingsAction.OnClickSignOut) },
-        enabled = !state.isSigningOut,
+        enabled = !state.isLeaving,
         shape = RoundedCornerShape(12.dp),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("button_pubky_sign_out"),
     ) {
-        Text(stringResource(R.string.pubky_sign_out))
+        Text(
+            stringResource(
+                if (state.isSigningOut) R.string.pubky_signing_out else R.string.pubky_sign_out,
+            ),
+        )
+    }
+    TextButton(
+        onClick = { onAction(PubkySettingsAction.OnClickDelete) },
+        enabled = !state.isLeaving && state.access == PubkyAccess.ALLOWED,
+        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("button_pubky_delete"),
+    ) {
+        Text(stringResource(if (state.isDeleting) R.string.pubky_deleting else R.string.pubky_delete))
+    }
+    if (state.isConfirmingDelete) DeleteConfirmDialog(onAction)
+}
+
+@Composable
+private fun DeleteConfirmDialog(onAction: (PubkySettingsAction) -> Unit) {
+    AlertDialog(
+        onDismissRequest = { onAction(PubkySettingsAction.OnDismissDelete) },
+        title = { Text(stringResource(R.string.pubky_delete_title)) },
+        text = { Text(stringResource(R.string.pubky_delete_body)) },
+        confirmButton = {
+            TextButton(
+                onClick = { onAction(PubkySettingsAction.OnConfirmDelete) },
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            ) {
+                Text(stringResource(R.string.pubky_delete_confirm))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { onAction(PubkySettingsAction.OnDismissDelete) }) {
+                Text(stringResource(R.string.cancel))
+            }
+        },
+    )
+}
+
+@Composable
+private fun ToggleRow(
+    @StringRes title: Int,
+    @StringRes description: Int,
+    isChecked: Boolean,
+    isEnabled: Boolean,
+    tag: String,
+    onToggle: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = stringResource(title), style = MaterialTheme.typography.bodyLarge)
+            Text(
+                text = stringResource(description),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(
+            checked = isChecked,
+            onCheckedChange = onToggle,
+            enabled = isEnabled,
+            modifier = Modifier.testTag(tag),
+        )
     }
 }
 
