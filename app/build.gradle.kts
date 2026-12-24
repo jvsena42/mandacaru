@@ -83,7 +83,7 @@ abstract class VerifyNativeLibrary : DefaultTask() {
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 }
 
-val appVersionName = "0.17.5"
+val appVersionName = "0.18.0"
 
 plugins {
     alias(libs.plugins.android.application)
@@ -103,7 +103,7 @@ android {
         applicationId = "com.github.jvsena42.mandacaru"
         minSdk = 29
         targetSdk = 36
-        versionCode = 45
+        versionCode = 46
         versionName = appVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
