@@ -82,7 +82,7 @@ abstract class VerifyFlorestaFfi : DefaultTask() {
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 }
 
-val appVersionName = "0.17.4"
+val appVersionName = "0.17.5"
 
 plugins {
     alias(libs.plugins.android.application)
@@ -102,7 +102,7 @@ android {
         applicationId = "com.github.jvsena42.mandacaru"
         minSdk = 29
         targetSdk = 36
-        versionCode = 44
+        versionCode = 45
         versionName = appVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
