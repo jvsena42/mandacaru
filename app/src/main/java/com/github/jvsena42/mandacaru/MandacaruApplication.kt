@@ -19,6 +19,11 @@ import com.github.jvsena42.mandacaru.data.geoip.GeoIpDatabaseRepositoryImpl
 import com.github.jvsena42.mandacaru.data.geoip.MmdbPeerCountryLookup
 import com.github.jvsena42.mandacaru.data.network.NetworkPolicy
 import com.github.jvsena42.mandacaru.data.network.NetworkPolicyManager
+import com.github.jvsena42.mandacaru.data.pubky.EncryptedPubkySessionStore
+import com.github.jvsena42.mandacaru.data.pubky.KeystoreSessionCipher
+import com.github.jvsena42.mandacaru.data.pubky.PubkyClient
+import com.github.jvsena42.mandacaru.data.pubky.PubkySessionStore
+import com.github.jvsena42.mandacaru.data.pubky.UniffiPubkyClient
 import com.github.jvsena42.mandacaru.data.tor.Socks5TorProxyProbe
 import com.github.jvsena42.mandacaru.data.tor.TorProxyProbe
 import com.github.jvsena42.mandacaru.data.update.AppUpdateRepositoryImpl
@@ -51,6 +56,7 @@ import org.koin.dsl.module
 import java.io.File
 
 private const val GEOIP_DATABASE_FILE = "dbip-country.mmdb"
+private const val PUBKY_SESSION_FILE = "pubky-session"
 
 val Context.florestaDataStore: DataStore<Preferences> by preferencesDataStore(
     name = "floresta",
@@ -165,6 +171,15 @@ val dataModule = module {
     } bind NetworkPolicy::class
     single { UtreexoBridgeAutoConnect(florestaRpc = get(), preferencesDataSource = get()) }
     single { UtreexoSnapshotService(daemon = get()) }
+    single<PubkyClient> {
+        UniffiPubkyClient(context = androidContext(), preferencesDataSource = get())
+    }
+    single<PubkySessionStore> {
+        EncryptedPubkySessionStore(
+            file = File(androidContext().noBackupFilesDir, PUBKY_SESSION_FILE),
+            cipher = KeystoreSessionCipher(),
+        )
+    }
     single<TorProxyProbe> { Socks5TorProxyProbe() }
     factory<QrTransactionScanner> { DefaultQrTransactionScanner() }
     factory<DescriptorQrScanner> { DefaultDescriptorQrScanner() }

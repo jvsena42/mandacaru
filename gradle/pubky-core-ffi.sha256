@@ -1,0 +1,11 @@
+# SHA-256 of each .so inside the Pubky library
+# (io.github.jvsena42:pubky-core-ffi-android), checked by :app:verifyPubkyCoreFfi
+# before every build against the AAR that is packaged. They must equal the
+# jni/<abi>/libpubkycore.so lines of the library release's SHA256SUMS-libraries.
+# Update with pubkyCoreFfi in gradle/libs.versions.toml (CONTRIBUTING.md).
+#
+# fork-v0.20.2
+7435fdb78220d6e425544b571478b7d76d3cd567b3f5f36b7898bac24b94506f  jni/arm64-v8a/libpubkycore.so
+4f7b9c34f41a39d3a7dd6e354ed8bbaa2caca48874cd7b7b0fd370019ae66e4a  jni/armeabi-v7a/libpubkycore.so
+ff2c4e1d279c61884c268ca1bf6c3a0ac18478e54d858d1483675631fe73959c  jni/x86/libpubkycore.so
+7d302c5ac4a32e97352a21731b4750026cc0276e0512b163b11e1942b9899f0c  jni/x86_64/libpubkycore.so

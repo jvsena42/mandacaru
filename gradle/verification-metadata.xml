@@ -1,18 +1,19 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Gradle dependency verification, used only for the native node library
-  (io.github.jvsena42:floresta-mandacaru-ffi): its .aar, .module and .pom are
-  pinned by SHA-256 and checked on every resolution, in every configuration.
-  Every other group is trusted, so this file doesn't change with other
-  dependency updates. Update it with florestaFfi in gradle/libs.versions.toml
-  (CONTRIBUTING.md, "Updating the native node library").
+  Gradle dependency verification, used only for the native libraries: the
+  node (floresta-mandacaru-ffi), Pubky (pubky-core-ffi-*) and the Java half of
+  Pubky's TLS verifier (rustls). Their published files are pinned by SHA-256 and
+  checked on every resolution, in every configuration. Every other group is
+  trusted, so this file doesn't change with other dependency updates. Update it
+  with the versions in gradle/libs.versions.toml (CONTRIBUTING.md, "Updating the
+  native node library" and "Updating the Pubky library").
 -->
 <verification-metadata xmlns="https://schema.gradle.org/dependency-verification" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="https://schema.gradle.org/dependency-verification https://schema.gradle.org/dependency-verification/dependency-verification-1.3.xsd">
    <configuration>
       <verify-metadata>true</verify-metadata>
       <verify-signatures>false</verify-signatures>
       <trusted-artifacts>
-         <trust group="^(?!io[.]github[.]jvsena42$).*$" regex="true" reason="Only the native node library is pinned here"/>
+         <trust group="^(?!(io[.]github[.]jvsena42|rustls)$).*$" regex="true" reason="Only the native libraries are pinned here"/>
       </trusted-artifacts>
    </configuration>
    <components>
@@ -25,6 +26,39 @@
          </artifact>
          <artifact name="floresta-mandacaru-ffi-0.1.1.pom">
             <sha256 value="6b294f1472c53bcafee2ab2f9d35f65040c8e2240b67f33968ee2f477d649b9d" origin="Attested release v0.1.1"/>
+         </artifact>
+      </component>
+      <component group="io.github.jvsena42" name="pubky-core-ffi-android" version="0.20.2">
+         <artifact name="pubky-core-ffi-android-0.20.2.aar">
+            <sha256 value="7fdc83471dad7f70b6c906c2c9dce45502cacdf86560f2648437142e6710b325" origin="Attested release fork-v0.20.2"/>
+         </artifact>
+         <artifact name="pubky-core-ffi-android-0.20.2.module">
+            <sha256 value="7e97c483feea50b0f441189468cbd422d1729b600ff5f94d337639079b1598a9" origin="Attested release fork-v0.20.2"/>
+         </artifact>
+         <artifact name="pubky-core-ffi-android-0.20.2.pom">
+            <sha256 value="3062656fcd67db5111606414b63d3602286a71ce4fd3374c238aa6a8730bd894" origin="Attested release fork-v0.20.2"/>
+         </artifact>
+      </component>
+      <component group="io.github.jvsena42" name="pubky-core-ffi-kotlin" version="0.20.2">
+         <artifact name="pubky-core-ffi-kotlin-0.20.2-sources.jar">
+            <sha256 value="cce745ab8eb66cd6378486fa9796b36d2b96a5d48facda9a1857a0692b1a3a6e" origin="Attested release fork-v0.20.2"/>
+         </artifact>
+         <artifact name="pubky-core-ffi-kotlin-0.20.2.jar">
+            <sha256 value="0b9caa1d2125ae4e6ee669bf394e598504fceccd7dbc5f27ff821cbf5b4fd78f" origin="Attested release fork-v0.20.2"/>
+         </artifact>
+         <artifact name="pubky-core-ffi-kotlin-0.20.2.module">
+            <sha256 value="3e484390a691dc97a9a97e238b1cdd7c26bdd616b5a917c268eaf97009464a10" origin="Attested release fork-v0.20.2"/>
+         </artifact>
+         <artifact name="pubky-core-ffi-kotlin-0.20.2.pom">
+            <sha256 value="1d3f69e0e4bdb0d20d2b86858cf4d513dde71fea83e5f26cda0b11b566d06d17" origin="Attested release fork-v0.20.2"/>
+         </artifact>
+      </component>
+      <component group="rustls" name="rustls-platform-verifier" version="0.1.1">
+         <artifact name="rustls-platform-verifier-0.1.1.aar">
+            <sha256 value="667292cadd8fa589229dd0f716541236a761f29b774930868d218175633830fd" origin="crates.io rustls-platform-verifier-android 0.1.1"/>
+         </artifact>
+         <artifact name="rustls-platform-verifier-0.1.1.pom">
+            <sha256 value="5468629ab3793f4768c0527b8ecca25219a00b5d9503d1ad657cc664c87e9081" origin="crates.io rustls-platform-verifier-android 0.1.1"/>
          </artifact>
       </component>
    </components>

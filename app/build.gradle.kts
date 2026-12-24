@@ -11,9 +11,9 @@ val localProperties = Properties().apply {
 fun signingProperty(key: String): String? = localProperties.getProperty(key) ?: System.getenv(key)
 
 /**
- * Fails the build unless each .so inside the native node library matches
- * gradle/floresta-ffi.sha256. These are the hashes the library's release
- * publishes in SHA256SUMS, so they can be checked against an independent
+ * Fails the build unless each .so inside a native library matches its pins file
+ * (gradle/floresta-ffi.sha256, gradle/pubky-core-ffi.sha256). These are the hashes
+ * the library's release publishes, so they can be checked against an independent
  * rebuild of that release. The AAR, .module and .pom files themselves are
  * pinned in gradle/verification-metadata.xml, which Gradle checks for every
  * configuration.
@@ -21,7 +21,7 @@ fun signingProperty(key: String): String? = localProperties.getProperty(key) ?: 
  * The AAR checked here comes from the release runtime classpath, i.e. the
  * file that is packaged, not from a separate resolution.
  */
-abstract class VerifyFlorestaFfi : DefaultTask() {
+abstract class VerifyNativeLibrary : DefaultTask() {
     @get:InputFiles
     abstract val aar: ConfigurableFileCollection
 
@@ -36,21 +36,22 @@ abstract class VerifyFlorestaFfi : DefaultTask() {
 
     @TaskAction
     fun verify() {
+        val pinsName = "gradle/${pins.get().asFile.name}"
         val expected = pins.get().asFile.readLines()
             .map { it.trim() }
             .filter { it.isNotEmpty() && !it.startsWith("#") }
             .associate { line ->
                 val parts = line.split(Regex("\\s+"), limit = 2)
                 if (parts.size != 2 || !parts[0].matches(Regex("[0-9a-fA-F]{64}"))) {
-                    throw GradleException("gradle/floresta-ffi.sha256: expected '<sha256>  <path>', got '$line'")
+                    throw GradleException("$pinsName: expected '<sha256>  <path>', got '$line'")
                 }
                 parts[1] to parts[0].lowercase()
             }
         val files = aar.files
         if (files.size != 1 || files.single().name != expectedFileName.get()) {
             throw GradleException(
-                "Expected exactly ${expectedFileName.get()} from the io.github.jvsena42 group on the " +
-                    "release runtime classpath, got: ${files.joinToString { it.name }}",
+                "Expected exactly ${expectedFileName.get()} on the release runtime classpath, " +
+                    "got: ${files.joinToString { it.name }}",
             )
         }
         val file = files.single()
@@ -71,7 +72,7 @@ abstract class VerifyFlorestaFfi : DefaultTask() {
         }
         if (problems.isNotEmpty()) {
             throw GradleException(
-                "floresta-mandacaru-ffi does not match gradle/floresta-ffi.sha256:\n" +
+                "${file.name} does not match $pinsName:\n" +
                     problems.joinToString("\n") { "  $it" },
             )
         }
@@ -150,11 +151,12 @@ android {
     lint {
         lintConfig = file("lint.xml")
     }
-    // libflorestad_ffi.so is published already stripped, with its SHA-256.
-    // Packaging it untouched keeps the APK's copy byte-identical to the release
+    // Both native libraries are published already stripped, with their SHA-256.
+    // Packaging them untouched keeps the APK's copy byte-identical to the release
     // (checkable by unzipping the APK) and needs no NDK on the build machine.
     packaging {
         jniLibs.keepDebugSymbols += "**/libflorestad_ffi.so"
+        jniLibs.keepDebugSymbols += "**/libpubkycore.so"
     }
 }
 
@@ -202,16 +204,19 @@ if (florestaFfiLocal &&
     throw GradleException("-PflorestaFfiLocal is for development builds; release builds use the pinned library.")
 }
 
-val verifyFlorestaFfi = tasks.register<VerifyFlorestaFfi>("verifyFlorestaFfi") {
+/** The AAR of one io.github.jvsena42 module, from the classpath that is packaged. */
+fun packagedAar(module: String) = configurations.named("releaseRuntimeClasspath").map { classpath ->
+    classpath.incoming.artifactView {
+        attributes { attribute(Attribute.of("artifactType", String::class.java), "aar") }
+        componentFilter {
+            it is ModuleComponentIdentifier && it.group == "io.github.jvsena42" && it.module == module
+        }
+    }.files
+}
+
+val verifyFlorestaFfi = tasks.register<VerifyNativeLibrary>("verifyFlorestaFfi") {
     description = "Checks the .so files in the packaged native node library against gradle/floresta-ffi.sha256."
-    aar.from(
-        configurations.named("releaseRuntimeClasspath").map { classpath ->
-            classpath.incoming.artifactView {
-                attributes { attribute(Attribute.of("artifactType", String::class.java), "aar") }
-                componentFilter { it is ModuleComponentIdentifier && it.group == "io.github.jvsena42" }
-            }.files
-        },
-    )
+    aar.from(packagedAar("floresta-mandacaru-ffi"))
     expectedFileName.set("floresta-mandacaru-ffi-$florestaFfiVersion.aar")
     pins.set(rootProject.layout.projectDirectory.file("gradle/floresta-ffi.sha256"))
     report.set(layout.buildDirectory.file("floresta-ffi/verified.sha256"))
@@ -223,6 +228,15 @@ val verifyFlorestaFfi = tasks.register<VerifyFlorestaFfi>("verifyFlorestaFfi") {
 // abbreviations such as `aR` or aggregate tasks such as `build`.
 val verifiedBefore = if (florestaFfiLocal) "preReleaseBuild" else "preBuild"
 tasks.configureEach { if (name == verifiedBefore) dependsOn(verifyFlorestaFfi) }
+
+val verifyPubkyCoreFfi = tasks.register<VerifyNativeLibrary>("verifyPubkyCoreFfi") {
+    description = "Checks the .so files in the packaged Pubky library against gradle/pubky-core-ffi.sha256."
+    aar.from(packagedAar("pubky-core-ffi-android"))
+    expectedFileName.set("pubky-core-ffi-android-${libs.versions.pubkyCoreFfi.get()}.aar")
+    pins.set(rootProject.layout.projectDirectory.file("gradle/pubky-core-ffi.sha256"))
+    report.set(layout.buildDirectory.file("pubky-core-ffi/verified.sha256"))
+}
+tasks.configureEach { if (name == "preBuild") dependsOn(verifyPubkyCoreFfi) }
 
 dependencies {
     detektPlugins(libs.detekt.compose.rules)
@@ -245,6 +259,9 @@ dependencies {
     implementation(libs.jna) { artifact { type = "aar" } }
     // Not transitive: the library needs nothing beyond what the app declares.
     implementation(florestaFfi) { isTransitive = false }
+    implementation(libs.pubky.core.ffi.android) { isTransitive = false }
+    implementation(libs.pubky.core.ffi.kotlin) { isTransitive = false }
+    implementation(libs.rustls.platform.verifier) { isTransitive = false }
 
     implementation(libs.okhttp)
     implementation(libs.maxmind.db)

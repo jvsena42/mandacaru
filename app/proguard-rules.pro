@@ -18,6 +18,12 @@
 # --- Floresta node bindings (UniFFI) ---------------------------------------
 # Kept by the consumer rules shipped inside floresta-mandacaru-ffi.
 
+# --- Pubky bindings (UniFFI) ------------------------------------------------
+# The bindings, and RustlsInit in the same package, are kept by the consumer
+# rules shipped inside pubky-core-ffi-android. The native code also calls this
+# class over JNI, private members included: without it every TLS handshake fails.
+-keep class org.rustls.platformverifier.** { *; }
+
 # --- BDK (UniFFI + JNA as well; the AAR ships no rules) --------------------
 -keep class org.bitcoindevkit.** { *; }
 
