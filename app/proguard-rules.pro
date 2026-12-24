@@ -34,3 +34,9 @@
 # otherwise (seen as NoSuchMethodException in ComponentDiscovery, which breaks
 # barcode scanning).
 -keep class * implements com.google.firebase.components.ComponentRegistrar { <init>(); }
+
+# --- MaxMind DB ----------------------------------------------------------------
+# The reader builds its Metadata object through an annotated constructor found by
+# reflection, and the jar ships no rules. Without this, opening the database fails
+# and the peer country flags never show.
+-keep class com.maxmind.db.** { *; }
