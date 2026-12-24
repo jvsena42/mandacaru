@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CloudSync
 import androidx.compose.material.icons.outlined.Devices
+import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material3.Button
@@ -33,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -115,6 +117,7 @@ private fun SignedOut(canSignIn: Boolean, onAction: (PubkySettingsAction) -> Uni
     )
     Benefit(Icons.Outlined.Restore, R.string.pubky_benefit_restore)
     Benefit(Icons.Outlined.Devices, R.string.pubky_benefit_devices)
+    Benefit(Icons.Outlined.Group, R.string.pubky_benefit_friends)
     Benefit(Icons.Outlined.Lock, R.string.pubky_benefit_wallet)
     if (!canSignIn) return
     Button(
@@ -204,6 +207,25 @@ private fun SignedIn(
         tag = "toggle_pubky_sharing",
         onToggle = { onAction(PubkySettingsAction.OnToggleSharing(it)) },
     )
+    ToggleRow(
+        title = R.string.pubky_use_friends,
+        description = R.string.pubky_use_friends_description,
+        isChecked = state.isUsingFriends,
+        isEnabled = !state.isLeaving,
+        tag = "toggle_pubky_use_friends",
+        onToggle = { onAction(PubkySettingsAction.OnToggleFriends(it)) },
+    )
+    if (state.ignoredFriends > 0) {
+        Text(
+            text = pluralStringResource(
+                R.plurals.pubky_ignored_friends,
+                state.ignoredFriends,
+                state.ignoredFriends,
+            ),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+        )
+    }
     OutlinedButton(
         onClick = { onAction(PubkySettingsAction.OnClickSignOut) },
         enabled = !state.isLeaving,
@@ -304,7 +326,15 @@ private fun SyncStatus(state: PubkySettingsUiState) {
         )
         if (state.restoredHeight > 0) {
             Text(
-                text = stringResource(R.string.pubky_restored, state.restoredHeight),
+                text = if (state.restoredFrom == null) {
+                    stringResource(R.string.pubky_restored, state.restoredHeight)
+                } else {
+                    stringResource(
+                        R.string.pubky_restored_from_friend,
+                        state.restoredFrom,
+                        state.restoredHeight,
+                    )
+                },
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
@@ -332,6 +362,7 @@ private fun SignedInPreview() {
                     uploadedHeight = 929_340,
                     uploadedAt = System.currentTimeMillis(),
                     restoredHeight = 929_102,
+                    restoredFrom = "Alice",
                     pubky = "o4dksfbqk85ogzdb5osziw6befigbuxmuxkuxq8434q89uj56uyy",
                 ),
                 onAction = {},

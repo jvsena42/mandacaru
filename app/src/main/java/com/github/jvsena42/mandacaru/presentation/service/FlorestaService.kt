@@ -219,7 +219,11 @@ class FlorestaService : Service() {
 
     private suspend fun onBlockchainInfo(info: BlockchainInfo) {
         if (info.chain == MAINNET_CHAIN) {
-            preferencesDataSource.recordValidated(info.validated, System.currentTimeMillis())
+            preferencesDataSource.recordValidated(
+                height = info.validated,
+                headers = info.height,
+                now = System.currentTimeMillis(),
+            )
         }
         val peers = florestaRpc.getPeerInfo().firstOrNull()?.getOrNull()?.result.orEmpty()
         val stalled = isLikelyStalled(

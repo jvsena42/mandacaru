@@ -55,6 +55,7 @@
     <string name="pubky_subtitle">Keep your node\'s accumulator, a small proof of the blocks it checked, on your Pubky account.</string>
     <string name="pubky_benefit_restore">New phone or reinstall? Continue from the last block you synced, not from the older one built into the app.</string>
     <string name="pubky_benefit_devices">Using more than one device? One that was offline catches up from the one that kept running.</string>
+    <string name="pubky_benefit_friends">All your devices were offline? Catch up from the people you follow, if you choose to trust them.</string>
     <string name="pubky_benefit_wallet">Your wallet, addresses and transactions are never uploaded.</string>
     <string name="pubky_sign_in">Sign in with Pubky Ring</string>
     <string name="pubky_no_account">No Pubky account yet? Create one at &lt;a href="https://pubky.app">pubky.app&lt;/a>, then export your key to &lt;a href="https://pubkyring.app">Pubky Ring&lt;/a>.</string>
@@ -70,7 +71,14 @@
     <string name="pubky_withdrawal_paused">A public copy of your accumulator may still be there. Mandacaru will delete it once it can use Pubky again.</string>
     <string name="pubky_signed_out_still_public">A public copy of your accumulator may still be there. Sign in to that account again to delete it.</string>
     <string name="pubky_signing_out">Signing out…</string>
-    <string name="pubky_restarting">Restarting to catch up from your saved copy</string>
+    <string name="pubky_use_friends">Use friends\' accumulators</string>
+    <string name="pubky_use_friends_description">Catches up from the people you follow on Pubky. Your node will trust them to share a correct accumulator, and their servers will see your IP address.</string>
+    <plurals name="pubky_ignored_friends">
+        <item quantity="one">Ignoring %1$d friend who shared a wrong accumulator. Turn this off and on to give them another chance.</item>
+        <item quantity="other">Ignoring %1$d friends who shared a wrong accumulator. Turn this off and on to give them another chance.</item>
+    </plurals>
+    <string name="pubky_restored_from_friend">Synced from %1$s\'s accumulator, block %2$d.</string>
+    <string name="pubky_restarting">Restarting to catch up with Pubky</string>
     <string name="pubky_access_lost">Your homeserver no longer accepts this sign-in, so you were signed out. Sign in again to keep syncing.</string>
     <string name="pubky_sign_out">Sign out</string>
     <string name="pubky_delete">Delete data from Pubky</string>

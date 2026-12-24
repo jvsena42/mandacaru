@@ -26,7 +26,7 @@ class AccumulatorSharing(
 
     suspend fun isOn(): Boolean = preferences.getBoolean(PreferenceKeys.PUBKY_SHARING, false)
 
-    /** Turning it off has to be followed by [withdrawIfOff]. */
+    /** Turning it off has to be followed by [withdrawIfUnwanted]. */
     suspend fun setOn(isOn: Boolean) = preferences.setBoolean(PreferenceKeys.PUBKY_SHARING, isOn)
 
     /** Whether a public copy may still be up that the user doesn't want, or can't change, any more. */
@@ -47,10 +47,10 @@ class AccumulatorSharing(
             }
     }
 
-    /** Deletes the public copy if there may be one although sharing is off. */
-    suspend fun withdrawIfOff() {
+    /** Deletes the public copy if there may be one although sharing is off, or if it is wrong. */
+    suspend fun withdrawIfUnwanted() {
         val session = sessionStore.current() ?: return
-        mutex.withLock { if (!isOn()) withdraw(session) }
+        mutex.withLock { if (!isOn() || isWrong()) withdraw(session) }
     }
 
     /**
@@ -66,21 +66,35 @@ class AccumulatorSharing(
         }
     }
 
-    /** Has the next [withdrawIfOff] delete what an earlier installation may have left. */
+    /** Has a public copy that turned out wrong deleted. Sharing stays on for the next one. */
+    suspend fun retract() {
+        preferences.setBoolean(PreferenceKeys.PUBKY_RETRACT, true)
+        withdrawIfUnwanted()
+    }
+
+    /** Has the next [withdrawIfUnwanted] delete what an earlier installation may have left. */
     suspend fun expectLeftovers(session: PubkySession) =
         preferences.setString(PreferenceKeys.PUBKY_LEFTOVERS_OF, session.pubky)
 
     private suspend fun withdraw(session: PubkySession): Result<Unit> {
         val leftoversOf = preferences.getString(PreferenceKeys.PUBKY_LEFTOVERS_OF, "")
-        if (session.pubky !in accounts() && session.pubky != leftoversOf) return Result.success(Unit)
+        if (session.pubky !in accounts() && session.pubky != leftoversOf) {
+            onGone()
+            return Result.success(Unit)
+        }
         // First, as a deletion that seems to fail may still have worked.
         preferences.setString(PreferenceKeys.PUBKY_SHARED_HEIGHT, "")
         val failure = client.deleteOwn(PUBLIC_ACCUMULATOR_PATH, session).exceptionOrNull()
         if (failure != null && failure !is PubkyException.NotFound) return Result.failure(failure)
+        onGone()
         setAccounts(accounts() - session.pubky)
         if (leftoversOf == session.pubky) preferences.setString(PreferenceKeys.PUBKY_LEFTOVERS_OF, "")
         return Result.success(Unit)
     }
+
+    private suspend fun onGone() = preferences.setBoolean(PreferenceKeys.PUBKY_RETRACT, false)
+
+    private suspend fun isWrong() = preferences.getBoolean(PreferenceKeys.PUBKY_RETRACT, false)
 
     private suspend fun accounts(): Set<String> = preferences
         .getString(PreferenceKeys.PUBKY_PUBLIC_COPIES, "")

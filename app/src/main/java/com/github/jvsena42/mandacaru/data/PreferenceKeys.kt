@@ -20,17 +20,39 @@ enum class PreferenceKeys(val dataStoreKey: Preferences.Key<String>) {
 
     /** When [NODE_VALIDATED_HEIGHT] was last seen. */
     NODE_VALIDATED_AT(stringPreferencesKey("NODE_VALIDATED_AT")),
-    PUBKY_COPY_TO_APPLY(stringPreferencesKey("PUBKY_COPY_TO_APPLY")),
+
+    /** The best header the mainnet node had then, which can be far ahead. */
+    NODE_HEADER_HEIGHT(stringPreferencesKey("NODE_HEADER_HEIGHT")),
 
     /** The block the app last restarted for, so it never does so twice for the same one. */
     PUBKY_RESTARTED_FOR(stringPreferencesKey("PUBKY_RESTARTED_FOR")),
+    PUBKY_RESTARTED_AT(stringPreferencesKey("PUBKY_RESTARTED_AT")),
+
+    /** Delete the mainnet chain data at the next start: it was built on a wrong accumulator. */
+    NODE_START_OVER(stringPreferencesKey("NODE_START_OVER")),
+    PUBKY_COPY_TO_APPLY(stringPreferencesKey("PUBKY_COPY_TO_APPLY")),
+
+    /** The friend [PUBKY_COPY_TO_APPLY] came from, or empty for the user's own copy. */
+    PUBKY_COPY_TO_APPLY_FROM(stringPreferencesKey("PUBKY_COPY_TO_APPLY_FROM")),
+
+    /** The accumulator the node last jumped to: its height, block, and friend if it was one's. */
     PUBKY_RESTORED_HEIGHT(stringPreferencesKey("PUBKY_RESTORED_HEIGHT")),
+    PUBKY_RESTORED_BLOCK(stringPreferencesKey("PUBKY_RESTORED_BLOCK")),
+    PUBKY_RESTORED_FROM(stringPreferencesKey("PUBKY_RESTORED_FROM")),
+
+    /** The account whose stored copy turned out wrong and is not replaced yet, `*` for any, or empty. */
+    PUBKY_DISTRUSTED_COPY(stringPreferencesKey("PUBKY_DISTRUSTED_COPY")),
+    PUBKY_USE_FRIENDS(stringPreferencesKey("PUBKY_USE_FRIENDS")),
+    PUBKY_SHARING_FRIENDS(stringPreferencesKey("PUBKY_SHARING_FRIENDS")),
+    PUBKY_IGNORED_FRIENDS(stringPreferencesKey("PUBKY_IGNORED_FRIENDS")),
     PUBKY_UPLOADED_HEIGHT(stringPreferencesKey("PUBKY_UPLOADED_HEIGHT")),
     PUBKY_UPLOADED_AT(stringPreferencesKey("PUBKY_UPLOADED_AT")),
     PUBKY_SHARING(stringPreferencesKey("PUBKY_SHARING")),
 
     /** The accounts that may have a public copy of the accumulator, separated by commas. */
     PUBKY_PUBLIC_COPIES(stringPreferencesKey("PUBKY_PUBLIC_COPIES")),
+    /** The public copy turned out wrong, so it has to go even while sharing is on. */
+    PUBKY_RETRACT(stringPreferencesKey("PUBKY_RETRACT")),
     PUBKY_SHARED_HEIGHT(stringPreferencesKey("PUBKY_SHARED_HEIGHT")),
 
     /** The account just signed in to, until its public folder is known to be empty. */

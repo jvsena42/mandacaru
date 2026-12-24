@@ -18,7 +18,12 @@ private const val FIRST_LOOK_BLOCKS = 144
  */
 suspend fun PreferencesDataSource.oweRescanOfSkippedBlocks(snapshotHeight: Int) {
     val validated = getInt(PreferenceKeys.NODE_VALIDATED_HEIGHT)
-    if (validated <= 0 || snapshotHeight <= validated) return
+    if (snapshotHeight > validated) oweRescanSince(validated)
+}
+
+/** Owes a rescan of what comes after [validated], unless more than that is owed already. */
+suspend fun PreferencesDataSource.oweRescanSince(validated: Int) {
+    if (validated <= 0) return
     val from = (validated - REORG_MARGIN).coerceAtLeast(1)
     if (getBoolean(PreferenceKeys.WALLET_NEEDS_RESCAN, false)) {
         // 0 is a rescan of everything, which covers the gap too.
@@ -34,9 +39,10 @@ suspend fun PreferencesDataSource.oweRescanOfSkippedBlocks(snapshotHeight: Int) 
  * version that kept none, and the node may have jumped in that very start: owes a rescan if it is
  * about to, or if it can't be told whether it did.
  */
-suspend fun PreferencesDataSource.recordValidated(height: Int, now: Long) {
+suspend fun PreferencesDataSource.recordValidated(height: Int, headers: Int, now: Long) {
     val isFirst = getString(PreferenceKeys.NODE_VALIDATED_HEIGHT, "").isEmpty()
     setString(PreferenceKeys.NODE_VALIDATED_HEIGHT, height.toString())
+    setString(PreferenceKeys.NODE_HEADER_HEIGHT, headers.toString())
     setString(PreferenceKeys.NODE_VALIDATED_AT, now.toString())
     if (!isFirst || height <= 0) return
     val startedFrom = getInt(PreferenceKeys.NODE_STARTED_FROM_HEIGHT)

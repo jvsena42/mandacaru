@@ -2,23 +2,13 @@ package com.github.jvsena42.mandacaru.domain.pubky
 
 import com.github.jvsena42.mandacaru.data.PreferenceKeys
 import com.github.jvsena42.mandacaru.data.pubky.PubkyException
-import com.github.jvsena42.mandacaru.domain.floresta.FlorestaDaemon
-import com.github.jvsena42.mandacaru.domain.floresta.SnapshotCodec
 import com.github.jvsena42.mandacaru.domain.floresta.UtreexoSnapshotService
 import com.github.jvsena42.mandacaru.domain.floresta.getInt
-import com.github.jvsena42.mandacaru.domain.model.florestaRPC.response.GetBlockHashResponse
-import com.github.jvsena42.mandacaru.domain.model.florestaRPC.response.GetBlockchainInfoResponse
-import com.github.jvsena42.mandacaru.domain.model.florestaRPC.response.Result as BlockchainInfo
-import com.github.jvsena42.mandacaru.fakes.FakeFlorestaRpc
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.TestTimeSource
 
@@ -29,26 +19,33 @@ class AccumulatorSyncTest {
     private val store = FakePubkySessionStore(session)
     private val preferences = InMemoryPreferences()
     private val time = TestTimeSource()
-    private val rpc = NodeRpc()
-    private val daemon = DumpingDaemon()
+    private val rpc = FakeNodeRpc()
+    private val daemon = FakeNodeDaemon()
     private var restarts = 0
+    private var wallClock = 0L
     private val restarter = NodeRestarter().apply { restartInBackground = { restarts++ } }
-    private val backup = AccumulatorBackup(client, store, preferences, TestScope())
+    private val backup = AccumulatorBackup(client, store, preferences)
     private val sharing = AccumulatorSharing(client, store, preferences)
+    private val friends = FriendsAccumulators(client, FollowedAccounts(client), preferences)
+    private val catchUp = CatchUp(backup, friends, preferences, rpc, restarter, time) { wallClock }
     private val sync = AccumulatorSync(
         backup, sharing, store, preferences,
-        ConfirmedExports(rpc, UtreexoSnapshotService(daemon)), restarter, time,
-    ) { 42 }
+        AccumulatorUpload(
+            backup, sharing, ConfirmedExports(rpc, UtreexoSnapshotService(daemon)), store, preferences, time,
+        ) { 42 },
+        catchUp,
+        AppliedCopyWatch(backup, sharing, friends, preferences, rpc, daemon, restarter, time),
+    )
 
     /** A poll of a node synced to [height]. */
     private suspend fun syncedPoll(height: Int) {
-        rpc.info = info(height, height)
+        rpc.info = nodeInfo(height, height)
         daemon.dump = accumulatorText(height)
         sync.onPoll(rpc.info, isSynced = true)
     }
 
     private suspend fun behindPoll(validated: Int, height: Int = 2_000) {
-        rpc.info = info(validated, height)
+        rpc.info = nodeInfo(validated, height)
         sync.onPoll(rpc.info, isSynced = false)
     }
 
@@ -80,13 +77,13 @@ class AccumulatorSyncTest {
     fun `an export that may not match its block is dropped`() = runTest {
         // A header arrives between the poll and the export: the node labels the old
         // accumulator with the new block.
-        val polled = info(1_000, 1_000)
-        rpc.info = info(1_000, 1_001)
+        val polled = nodeInfo(1_000, 1_000)
+        rpc.info = nodeInfo(1_000, 1_001)
         daemon.dump = accumulatorText(1_001, roots = rootsAt(1_000))
         sync.onPoll(polled, isSynced = true)
 
         // The export has the polled block but other roots than the node reports.
-        rpc.info = info(1_001, 1_001)
+        rpc.info = nodeInfo(1_001, 1_001)
         daemon.dump = accumulatorText(1_001, roots = rootsAt(1_000))
         sync.onPoll(rpc.info, isSynced = true)
 
@@ -100,8 +97,8 @@ class AccumulatorSyncTest {
     @Test
     fun `an export of a block validated right after the poll is dropped`() = runTest {
         // The node labelled it with the polled block, but it already had the next one's accumulator.
-        val polled = info(1_000, 1_000)
-        rpc.info = info(1_001, 1_001)
+        val polled = nodeInfo(1_000, 1_000)
+        rpc.info = nodeInfo(1_001, 1_001)
         daemon.dump = accumulatorText(1_000, roots = rootsAt(1_001))
         sync.onPoll(polled, isSynced = true)
         syncedPoll(1_002)
@@ -214,7 +211,7 @@ class AccumulatorSyncTest {
         client.files[path] = accumulatorText(1_006).encodeToByteArray()
         behindPoll(validated = 1_000)
         assertEquals(1, restarts)
-        assertEquals(1_006, backup.find()?.height)
+        assertEquals(SourcedCopy(accumulator(1_006)), backup.toApplyAtStart())
     }
 
     @Test
@@ -230,6 +227,45 @@ class AccumulatorSyncTest {
         preferences.setString(PreferenceKeys.NODE_STARTED_FROM_HEIGHT, "1500")
         behindPoll(validated = 1_000)
         assertEquals(0, restarts)
+    }
+
+    @Test
+    fun `restarts again only for a newer copy, after a while`() = runTest {
+        client.files[path] = accumulatorText(1_500).encodeToByteArray()
+        behindPoll(validated = 1_000)
+        client.files[path] = accumulatorText(1_600).encodeToByteArray()
+        wallClock = 14 * 60_000
+        time += 14.minutes
+        behindPoll(validated = 1_501)
+        assertEquals(1, restarts)
+        wallClock = 15 * 60_000
+        time += 1.minutes
+        behindPoll(validated = 1_501)
+        assertEquals(2, restarts)
+    }
+
+    @Test
+    fun `an applied copy has to prove a block before another one is applied`() = runTest {
+        client.files[path] = accumulatorText(1_600).encodeToByteArray()
+        preferences.setString(PreferenceKeys.PUBKY_RESTORED_HEIGHT, "1500")
+        preferences.setString(PreferenceKeys.PUBKY_RESTORED_BLOCK, blockHash(1_500))
+        behindPoll(validated = 1_500)
+        assertEquals(0, restarts)
+        behindPoll(validated = 1_501)
+        assertEquals(1, restarts)
+    }
+
+    @Test
+    fun `a copy the node turned down does not hold up a better one`() = runTest {
+        client.files[path] = accumulatorText(1_600).encodeToByteArray()
+        preferences.setString(PreferenceKeys.PUBKY_RESTORED_HEIGHT, "2500")
+        preferences.setString(PreferenceKeys.NODE_STARTED_FROM_HEIGHT, "2500")
+        rpc.info = nodeInfo(1_000, 2_000).copy(ibd = true)
+        sync.onPoll(rpc.info, isSynced = false)
+        assertEquals("may still take it", 0, restarts)
+        time += 10.minutes
+        behindPoll(validated = 1_001)
+        assertEquals(1, restarts)
     }
 
     @Test
@@ -264,32 +300,35 @@ class AccumulatorSyncTest {
         assertTrue(preferences.getBoolean(PreferenceKeys.PUBKY_ACCESS_LOST, false))
     }
 
-    private fun info(validated: Int, height: Int) = BlockchainInfo(
-        bestBlock = blockHash(height), chain = "main", difficulty = 1f, height = height,
-        ibd = false, latestBlockTime = 0, latestWork = "", leafCount = 5, rootCount = 2,
-        rootHashes = rootsAt(validated), validated = validated,
-    )
+    @Test
+    fun `a friend's copy is used only for a block in the chain`() = runTest {
+        val alice = "a".repeat(51) + "o"
+        friends.setOn(true)
+        client.files["me/pub/pubky.app/follows/$alice"] = byteArrayOf()
+        client.files["$alice/pub/mandacaru/mainnet-accumulator"] = accumulatorText(1_500).encodeToByteArray()
+        rpc.reorged += 1_500
+        behindPoll(validated = 1_000)
+        assertEquals(0, restarts)
 
-    private class NodeRpc : FakeFlorestaRpc() {
-        lateinit var info: BlockchainInfo
-        val reorged = mutableSetOf<Int>()
-        override fun getBlockchainInfo(): Flow<Result<GetBlockchainInfoResponse>> =
-            flowOf(Result.success(GetBlockchainInfoResponse(1, "2.0", info)))
-        override fun getBlockHash(height: Int): Flow<Result<GetBlockHashResponse>> = flowOf(
-            Result.success(
-                GetBlockHashResponse(1, "2.0", blockHash(height, fork = if (height in reorged) 'f' else '0')),
-            ),
-        )
+        time += 10.minutes
+        rpc.reorged.clear()
+        behindPoll(validated = 1_000, height = 1_499)
+        assertEquals("no header yet", 0, restarts)
+
+        time += 10.minutes
+        behindPoll(validated = 1_000)
+        assertEquals(1, restarts)
+        assertEquals(alice, backup.toApplyAtStart()?.friend)
     }
 
-    private class DumpingDaemon : FlorestaDaemon {
-        var dump = ""
-        override suspend fun start() = Unit
-        override suspend fun stop() = Unit
-        override fun isRunning() = true
-        override fun rpcCookieFile(): File? = null
-        override suspend fun dumpUtreexoState() =
-            Result.success(SnapshotCodec.normalizeToJson(dump))
-        override suspend fun prepareForSnapshotImport() = Result.success(Unit)
+    @Test
+    fun `turning friends on looks at once`() = runTest {
+        behindPoll(validated = 1_000)
+        val before = client.reads
+        behindPoll(validated = 1_000)
+        assertEquals(before, client.reads)
+        friends.setOn(true)
+        behindPoll(validated = 1_000)
+        assertTrue(client.reads > before)
     }
 }
