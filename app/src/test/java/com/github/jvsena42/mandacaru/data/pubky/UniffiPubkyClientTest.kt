@@ -44,6 +44,12 @@ class UniffiPubkyClientTest {
     }
 
     @Test
+    fun `a refused public read does not end the user's session`() {
+        assertTrue(PubkyException.SessionRejected().withoutSession() is PubkyException.Failed)
+        assertTrue(PubkyException.NotFound().withoutSession() is PubkyException.NotFound)
+    }
+
+    @Test
     fun `server answers map to what the caller can do about them`() {
         fun server(status: Int) = PubkyCoreException.Server(status.toUShort(), "", null).toPubkyException()
         assertTrue(server(404) is PubkyException.NotFound)

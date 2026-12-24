@@ -127,7 +127,7 @@ The app communicates with Rust code via UniFFI-generated bindings. Both come fro
 
 ### Pubky library
 
-`libpubkycore.so` and its bindings (package `uniffi.pubkycore`) come from [pubky-core-ffi-fork](https://github.com/jvsena42/pubky-core-ffi-fork) at `pubkyCoreFfi`, pinned the same way (`gradle/pubky-core-ffi.sha256`, `:app:verifyPubkyCoreFfi`; CONTRIBUTING.md → "Updating the Pubky library"). Only `UniffiPubkyClient` may call it: it refuses every call while Tor is on, because the library cannot use a proxy, and on networks other than mainnet.
+`libpubkycore.so` and its bindings (package `uniffi.pubkycore`) come from [pubky-core-ffi-fork](https://github.com/jvsena42/pubky-core-ffi-fork) at `pubkyCoreFfi`, pinned the same way (`gradle/pubky-core-ffi.sha256`, `:app:verifyPubkyCoreFfi`; CONTRIBUTING.md → "Updating the Pubky library"). Only `UniffiPubkyClient` may call it: it refuses every call while Tor is on, because the library cannot use a proxy, and on networks other than mainnet. Its background work ends only with the process, so changing Tor or the network must keep restarting the app.
 
 ### Daemon Lifecycle
 

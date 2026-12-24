@@ -7,6 +7,7 @@ import com.github.jvsena42.mandacaru.data.PreferencesDataSource
 import com.github.jvsena42.mandacaru.domain.pubky.PubkyAccess
 import com.github.jvsena42.mandacaru.domain.pubky.PubkySession
 import com.github.jvsena42.mandacaru.domain.pubky.pubkyAccess
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import uniffi.pubkycore.PubkyClientConfig
@@ -41,6 +42,9 @@ class UniffiPubkyClient(
     private var isLoaded = false
 
     @Synchronized
+    private fun isLibraryLoaded() = isLoaded
+
+    @Synchronized
     private fun loadLibrary() {
         if (isLoaded) return
         RustlsInit.init(context)
@@ -69,7 +73,10 @@ class UniffiPubkyClient(
     }
 
     override suspend fun cancelSignIn(id: String) {
-        call { cancelGrantAuthFlowHandle(id) }
+        // Only stops the local listener, so it must work with Tor on and from a cancelled caller.
+        withContext(NonCancellable + dispatchers.io) {
+            if (isLibraryLoaded()) runSuspendCatching { cancelGrantAuthFlowHandle(id) }
+        }
     }
 
     override suspend fun revokeSession(session: PubkySession): Result<Unit> = call {
@@ -90,22 +97,26 @@ class UniffiPubkyClient(
         call { sessionDelete(path, session.secret) }
 
     override suspend fun readPublic(pubky: String, path: String): Result<ByteArray> =
-        call { publicGetBytes("pubky://$pubky$path") }
+        publicCall { publicGetBytes("pubky://$pubky$path") }
 
     override suspend fun listPublic(
         pubky: String,
         path: String,
         cursor: String?,
-    ): Result<PubkyPage> = call {
+    ): Result<PubkyPage> = publicCall {
         val page = publicList(
             "pubky://$pubky$path",
             StorageListOptions(reverse = false, shallow = false, limit = PAGE_SIZE, cursor = cursor),
         )
         PubkyPage(
             entries = page.entries,
-            nextCursor = page.nextCursor.takeIf { page.entries.size >= PAGE_SIZE.toInt() },
+            // A homeserver may cap pages below what was asked, so only an empty one is the last.
+            nextCursor = page.nextCursor.takeIf { page.entries.isNotEmpty() },
         )
     }
+
+    private suspend fun <T> publicCall(block: () -> T): Result<T> =
+        call(block).recoverCatching { throw it.withoutSession() }
 
     private suspend fun <T> call(block: () -> T): Result<T> = withContext(dispatchers.io) {
         runSuspendCatching {
@@ -175,6 +186,10 @@ internal fun Throwable.toPubkyException(): PubkyException = when (this) {
     is PubkyCoreException.Authentication -> PubkyException.SessionRejected()
     else -> PubkyException.Failed(message ?: javaClass.simpleName)
 }
+
+/** Someone else's homeserver refusing a public read says nothing about the user's own session. */
+internal fun Throwable.withoutSession(): Throwable =
+    if (this is PubkyException.SessionRejected) PubkyException.Failed("Refused") else this
 
 private const val SESSION_REJECTED = "Session rejected"
 private const val HTTP_UNAUTHORIZED = 401

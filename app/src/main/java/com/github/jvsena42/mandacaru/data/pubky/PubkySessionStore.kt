@@ -40,6 +40,8 @@ class EncryptedPubkySessionStore(
         emitAll(state)
     }
 
+    private val temporary = File(file.path + ".tmp")
+
     override suspend fun current(): PubkySession? = mutex.withLock {
         if (!isLoaded) {
             state.value = load()
@@ -51,7 +53,6 @@ class EncryptedPubkySessionStore(
     override suspend fun save(session: PubkySession): Result<Unit> = mutex.withLock {
         withContext(dispatchers.io) {
             runSuspendCatching {
-                val temporary = File(file.path + ".tmp")
                 temporary.writeBytes(cipher.encrypt(session.toJson().encodeToByteArray()))
                 if (!temporary.renameTo(file)) throw IOException("Could not replace the session file")
             }
@@ -63,6 +64,7 @@ class EncryptedPubkySessionStore(
 
     override suspend fun clear() = mutex.withLock {
         withContext(dispatchers.io) {
+            temporary.delete()
             if (!file.delete() && file.exists()) Log.e(TAG, "Could not delete the session file")
         }
         state.value = null

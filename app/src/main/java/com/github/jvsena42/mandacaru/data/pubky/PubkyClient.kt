@@ -13,9 +13,13 @@ interface PubkyClient {
     /** Starts a sign-in for Pubky Ring to approve. */
     suspend fun startSignIn(capabilities: String): Result<PubkySignIn>
 
-    /** Waits a few seconds for the approval. An approval is handed out once. */
+    /**
+     * Waits a few seconds for the approval. An approval is handed out once, so a cancelled
+     * caller loses it: wait in `NonCancellable`. A failure ends the sign-in, don't wait again.
+     */
     suspend fun awaitSignIn(id: String): Result<PubkySignInStatus>
 
+    /** Stops waiting. Works with Tor on too, because it only ends local work. */
     suspend fun cancelSignIn(id: String)
 
     /** Ends the session on the homeserver, so its secret stops working. */
