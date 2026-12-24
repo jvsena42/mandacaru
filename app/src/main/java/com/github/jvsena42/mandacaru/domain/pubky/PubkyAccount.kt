@@ -30,6 +30,7 @@ class PubkyAccount(
     private val sessionStore: PubkySessionStore,
     private val preferences: PreferencesDataSource,
     private val sharing: AccumulatorSharing,
+    private val backup: AccumulatorBackup,
 ) {
     val session: Flow<PubkySession?> = sessionStore.session
 
@@ -121,6 +122,21 @@ class PubkyAccount(
         sessionStore.clear()
         forgetSyncState()
         isRevoked
+    }
+
+    /**
+     * Deletes everything the app saved on the homeserver and signs out, because the next block
+     * would save it again. When something could not be deleted it fails, still signed in to retry
+     * unless the session was rejected. Otherwise returns what [signOut] does.
+     */
+    suspend fun deleteData(): Result<Boolean> = withContext(NonCancellable) {
+        val session = sessionStore.current()
+            ?: return@withContext Result.failure(PubkyException.SessionRejected())
+        val result = sharing.delete(session).fold(
+            onSuccess = { backup.deleteAnd(session) { signOut() } },
+            onFailure = { Result.failure(it) },
+        )
+        result.onFailure { backup.onFailure(it, session) }
     }
 
     /** What was synced belongs to the account it was synced with. */

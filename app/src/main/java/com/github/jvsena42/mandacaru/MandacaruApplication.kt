@@ -189,7 +189,15 @@ val dataModule = module {
             cipher = KeystoreSessionCipher(),
         )
     }
-    single { PubkyAccount(client = get(), sessionStore = get(), preferences = get(), sharing = get()) }
+    single {
+        PubkyAccount(
+            client = get(),
+            sessionStore = get(),
+            preferences = get(),
+            sharing = get(),
+            backup = get(),
+        )
+    }
     single { AccumulatorSharing(client = get(), sessionStore = get(), preferences = get()) }
     single { AccumulatorBackup(client = get(), sessionStore = get(), preferences = get()) }
     single { NodeRestarter() }

@@ -1,5 +1,6 @@
 package com.github.jvsena42.mandacaru.domain.pubky
 
+import com.github.jvsena42.mandacaru.data.PreferenceKeys
 import com.github.jvsena42.mandacaru.data.pubky.PubkyException
 import com.github.jvsena42.mandacaru.data.pubky.PubkySignInStatus
 import kotlinx.coroutines.CompletableDeferred
@@ -20,7 +21,8 @@ class PubkyAccountTest {
     private val store = FakePubkySessionStore()
     private val preferences = InMemoryPreferences()
     private val sharing = AccumulatorSharing(client, store, preferences)
-    private val account = PubkyAccount(client, store, preferences, sharing)
+    private val backup = AccumulatorBackup(client, store, preferences)
+    private val account = PubkyAccount(client, store, preferences, sharing, backup)
     private val session = PubkySession("abc", "secret", listOf("/priv/mandacaru/:rw", "/pub/mandacaru/:rw"))
 
     @Test
@@ -157,5 +159,103 @@ class PubkyAccountTest {
     fun `a sign-in that cannot start fails`() = runTest {
         client.startFailure = PubkyException.Failed("offline")
         assertTrue(account.signIn {}.exceptionOrNull() is PubkyException.Failed)
+    }
+
+    @Test
+    fun `deleting the data removes both copies and signs out`() = runTest {
+        store.save(session)
+        backup.write(accumulator(1_000))
+        // Shared by another device: this one doesn't know about it.
+        client.files["/pub/mandacaru/mainnet-accumulator"] = byteArrayOf()
+        assertTrue(account.deleteData().getOrThrow())
+        assertTrue(client.files.isEmpty())
+        assertEquals(listOf(session), client.revoked)
+        assertNull(store.current())
+    }
+
+    @Test
+    fun `data that could not be deleted leaves the user signed in`() = runTest {
+        store.save(session)
+        sharing.setOn(true)
+        backup.write(accumulator(1_000))
+        client.deleteFailure = PubkyException.Failed("offline")
+        assertTrue(account.deleteData().isFailure)
+        assertEquals(session, store.current())
+        assertTrue(client.revoked.isEmpty())
+        assertFalse(sharing.isOn())
+        client.deleteFailure = null
+        assertTrue(account.deleteData().isSuccess)
+        assertTrue(client.files.isEmpty())
+    }
+
+    @Test
+    fun `an upload in progress does not bring the data back`() = runTest {
+        store.save(session)
+        val gate = CompletableDeferred<Unit>()
+        client.writeGate = gate
+        launch { backup.write(accumulator(1_000)) }
+        runCurrent()
+        val deletion = async { account.deleteData() }
+        runCurrent()
+        val late = async { backup.write(accumulator(1_001)) }
+        runCurrent()
+        gate.complete(Unit)
+        assertTrue(deletion.await().isSuccess)
+        assertTrue(late.await().isFailure)
+        assertTrue(client.files.isEmpty())
+    }
+
+    @Test
+    fun `a private copy that could not be deleted is not reported as deleted`() = runTest {
+        store.save(session)
+        backup.write(accumulator(1_000))
+        client.deleteFailure = PubkyException.Failed("offline")
+        client.deleteFailurePath = "/priv/"
+        assertTrue(account.deleteData().isFailure)
+        assertEquals(session, store.current())
+        assertEquals(1, client.files.size)
+    }
+
+    @Test
+    fun `a session lost halfway is not reported as deleted`() = runTest {
+        store.save(session)
+        backup.write(accumulator(1_000))
+        val gate = CompletableDeferred<Unit>()
+        client.writeGate = gate
+        launch { backup.write(accumulator(1_001)) }
+        runCurrent()
+        val deletion = async { account.deleteData() }
+        runCurrent()
+        store.clear()
+        gate.complete(Unit)
+        assertTrue(deletion.await().exceptionOrNull() is PubkyException.SessionRejected)
+        assertEquals(1, client.files.size)
+        assertTrue("signed out already", account.deleteData().isFailure)
+    }
+
+    @Test
+    fun `a rejected session signs out and keeps the public copy known`() = runTest {
+        store.save(session)
+        client.deleteFailure = PubkyException.SessionRejected()
+        assertTrue(account.deleteData().isFailure)
+        assertNull(store.current())
+        assertTrue(preferences.getBoolean(PreferenceKeys.PUBKY_ACCESS_LOST, false))
+        assertTrue(sharing.isWithdrawalPending())
+    }
+
+    @Test
+    fun `nothing is uploaded between the deletion and the end of the session`() = runTest {
+        store.save(session)
+        val gate = CompletableDeferred<Unit>()
+        client.revokeGate = gate
+        val deletion = async { account.deleteData() }
+        runCurrent()
+        val late = async { backup.write(accumulator(1_001)) }
+        runCurrent()
+        assertTrue(client.files.isEmpty())
+        gate.complete(Unit)
+        assertTrue(deletion.await().isSuccess)
+        assertTrue(late.await().isFailure)
+        assertTrue(client.files.isEmpty())
     }
 }

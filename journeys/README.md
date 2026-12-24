@@ -171,6 +171,7 @@ action) on open. The snackbar is part of the Scaffold subtree, so its text and a
 | `pubky_sync_status` | the last saved block and, after a restore, the block it continued from |
 | `toggle_pubky_sharing` | "Share publicly with friends" |
 | `button_pubky_sign_out` | "Sign out" |
+| `button_pubky_delete` | "Delete data from Pubky"; asks first, then deletes both copies and signs out |
 
 The sign-in sheet (`PubkySignInSheet.kt`) is a `ModalBottomSheet`; its tags surface because it sets
 `testTagsAsResourceId` itself: `pubky_sign_in_qr`, `button_pubky_open_ring` (only with Pubky Ring

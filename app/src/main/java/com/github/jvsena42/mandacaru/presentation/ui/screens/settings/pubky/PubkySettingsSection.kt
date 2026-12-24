@@ -17,6 +17,7 @@ import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -24,6 +25,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -198,13 +200,13 @@ private fun SignedIn(
         title = R.string.pubky_share,
         description = R.string.pubky_share_description,
         isChecked = state.isSharing,
-        isEnabled = !state.isSigningOut,
+        isEnabled = !state.isLeaving,
         tag = "toggle_pubky_sharing",
         onToggle = { onAction(PubkySettingsAction.OnToggleSharing(it)) },
     )
     OutlinedButton(
         onClick = { onAction(PubkySettingsAction.OnClickSignOut) },
-        enabled = !state.isSigningOut,
+        enabled = !state.isLeaving,
         shape = RoundedCornerShape(12.dp),
         modifier = Modifier
             .fillMaxWidth()
@@ -216,6 +218,39 @@ private fun SignedIn(
             ),
         )
     }
+    TextButton(
+        onClick = { onAction(PubkySettingsAction.OnClickDelete) },
+        enabled = !state.isLeaving && state.access == PubkyAccess.ALLOWED,
+        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("button_pubky_delete"),
+    ) {
+        Text(stringResource(if (state.isDeleting) R.string.pubky_deleting else R.string.pubky_delete))
+    }
+    if (state.isConfirmingDelete) DeleteConfirmDialog(onAction)
+}
+
+@Composable
+private fun DeleteConfirmDialog(onAction: (PubkySettingsAction) -> Unit) {
+    AlertDialog(
+        onDismissRequest = { onAction(PubkySettingsAction.OnDismissDelete) },
+        title = { Text(stringResource(R.string.pubky_delete_title)) },
+        text = { Text(stringResource(R.string.pubky_delete_body)) },
+        confirmButton = {
+            TextButton(
+                onClick = { onAction(PubkySettingsAction.OnConfirmDelete) },
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            ) {
+                Text(stringResource(R.string.pubky_delete_confirm))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { onAction(PubkySettingsAction.OnDismissDelete) }) {
+                Text(stringResource(R.string.cancel))
+            }
+        },
+    )
 }
 
 @Composable

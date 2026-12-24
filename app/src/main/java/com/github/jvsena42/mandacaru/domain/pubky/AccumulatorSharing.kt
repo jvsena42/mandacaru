@@ -53,19 +53,33 @@ class AccumulatorSharing(
         mutex.withLock { if (!isOn()) withdraw(session) }
     }
 
+    /**
+     * Turns sharing off and deletes the public copy, whichever device shared it. Fails if it may
+     * still be up.
+     */
+    suspend fun delete(session: PubkySession): Result<Unit> {
+        setOn(false)
+        expectLeftovers(session)
+        return mutex.withLock {
+            // Known from now on, even if the user signs out before it works.
+            withdraw(session).onFailure { setAccounts(accounts() + session.pubky) }
+        }
+    }
+
     /** Has the next [withdrawIfOff] delete what an earlier installation may have left. */
     suspend fun expectLeftovers(session: PubkySession) =
         preferences.setString(PreferenceKeys.PUBKY_LEFTOVERS_OF, session.pubky)
 
-    private suspend fun withdraw(session: PubkySession) {
+    private suspend fun withdraw(session: PubkySession): Result<Unit> {
         val leftoversOf = preferences.getString(PreferenceKeys.PUBKY_LEFTOVERS_OF, "")
-        if (session.pubky !in accounts() && session.pubky != leftoversOf) return
+        if (session.pubky !in accounts() && session.pubky != leftoversOf) return Result.success(Unit)
         // First, as a deletion that seems to fail may still have worked.
         preferences.setString(PreferenceKeys.PUBKY_SHARED_HEIGHT, "")
         val failure = client.deleteOwn(PUBLIC_ACCUMULATOR_PATH, session).exceptionOrNull()
-        if (failure != null && failure !is PubkyException.NotFound) return
+        if (failure != null && failure !is PubkyException.NotFound) return Result.failure(failure)
         setAccounts(accounts() - session.pubky)
         if (leftoversOf == session.pubky) preferences.setString(PreferenceKeys.PUBKY_LEFTOVERS_OF, "")
+        return Result.success(Unit)
     }
 
     private suspend fun accounts(): Set<String> = preferences

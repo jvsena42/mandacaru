@@ -20,7 +20,7 @@ class AccumulatorSharingTest {
     private val store = FakePubkySessionStore(session)
     private val preferences = InMemoryPreferences()
     private val sharing = AccumulatorSharing(client, store, preferences)
-    private val account = PubkyAccount(client, store, preferences, sharing)
+    private val account = PubkyAccount(client, store, preferences, sharing, AccumulatorBackup(client, store, preferences))
 
     @Test
     fun `is off by default`() = runTest {
