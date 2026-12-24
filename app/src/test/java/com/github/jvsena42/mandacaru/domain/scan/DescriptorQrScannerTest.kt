@@ -131,4 +131,11 @@ class DescriptorQrScannerTest {
             DEAD5678: $ZPUB2
         """.trimIndent()
     }
+
+    @Test
+    fun `a Pubky QR code is named in the error`() {
+        listOf("pubkyauth://signin_grant?caps=x", "PUBKYAUTH:///", "pubky://abc", "pubkyring://x").forEach {
+            assertEquals(DescriptorScanState.Error(PUBKY_QR_ERROR), scanner.ingest(it))
+        }
+    }
 }

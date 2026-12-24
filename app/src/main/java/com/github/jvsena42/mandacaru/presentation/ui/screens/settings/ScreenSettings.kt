@@ -110,6 +110,11 @@ import com.github.jvsena42.mandacaru.domain.model.Constants
 import com.github.jvsena42.mandacaru.domain.model.UpdateStatus
 import com.github.jvsena42.mandacaru.domain.settings.TorMode
 import com.github.jvsena42.mandacaru.presentation.ui.components.ExpandableHeader
+import com.github.jvsena42.mandacaru.presentation.ui.screens.settings.pubky.PubkySettingsAction
+import com.github.jvsena42.mandacaru.presentation.ui.screens.settings.pubky.PubkySettingsSection
+import com.github.jvsena42.mandacaru.presentation.ui.screens.settings.pubky.PubkySettingsUiState
+import com.github.jvsena42.mandacaru.presentation.ui.screens.settings.pubky.PubkySettingsViewModel
+import com.github.jvsena42.mandacaru.presentation.ui.screens.settings.pubky.PubkySignInSheet
 import com.github.jvsena42.mandacaru.presentation.ui.screens.settings.tor.TorSettingsAction
 import com.github.jvsena42.mandacaru.presentation.ui.screens.settings.tor.TorSettingsSection
 import com.github.jvsena42.mandacaru.presentation.ui.screens.settings.tor.TorSettingsUiState
@@ -131,9 +136,11 @@ fun ScreenSettings(
     onFocusHandled: () -> Unit = {},
     viewModel: SettingsViewModel = koinViewModel(),
     torViewModel: TorSettingsViewModel = koinViewModel(),
+    pubkyViewModel: PubkySettingsViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val torState by torViewModel.uiState.collectAsState()
+    val pubkyState by pubkyViewModel.uiState.collectAsState()
     val currentRestartApplication by rememberUpdatedState(restartApplication)
     val currentOnOpenLogs by rememberUpdatedState(onOpenLogs)
     val context = LocalContext.current
@@ -148,6 +155,8 @@ fun ScreenSettings(
         onFocusHandled = onFocusHandled,
         torState = torState,
         onTorAction = torViewModel::onAction,
+        pubkyState = pubkyState,
+        onPubkyAction = pubkyViewModel::onAction,
     )
     LaunchedEffect(viewModel.eventFlow) {
         viewModel.eventFlow.collect { event ->
@@ -184,6 +193,8 @@ private fun ScreenSettings(
     onFocusHandled: () -> Unit = {},
     torState: TorSettingsUiState = TorSettingsUiState(),
     onTorAction: (TorSettingsAction) -> Unit = {},
+    pubkyState: PubkySettingsUiState = PubkySettingsUiState(),
+    onPubkyAction: (PubkySettingsAction) -> Unit = {},
 ) {
     val snackBarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -205,6 +216,15 @@ private fun ScreenSettings(
                 currentOnAction(SettingsAction.ClearSnackBarMessage)
             }
         }
+    }
+
+    // Outside the list, which drops an item's content when it scrolls away.
+    pubkyState.signIn?.let {
+        PubkySignInSheet(
+            state = it,
+            onRetry = { onPubkyAction(PubkySettingsAction.OnClickSignIn) },
+            onDismiss = { onPubkyAction(PubkySettingsAction.OnDismissSignIn) },
+        )
     }
 
     Scaffold(
@@ -640,6 +660,14 @@ private fun ScreenSettings(
                             }
                         }
                     }
+                }
+
+                item {
+                    PubkySettingsSection(
+                        state = pubkyState,
+                        onAction = onPubkyAction,
+                        modifier = Modifier.animateItem(),
+                    )
                 }
 
                 // Stays reachable while Tor is on so it can always be turned off again.

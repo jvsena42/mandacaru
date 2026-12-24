@@ -22,6 +22,8 @@ import com.github.jvsena42.mandacaru.domain.floresta.hasUtreexoServiceFlag
 import com.github.jvsena42.mandacaru.domain.floresta.isLikelyStalled
 import com.github.jvsena42.mandacaru.domain.geoip.PeerCountryLookup
 import com.github.jvsena42.mandacaru.domain.settings.isAdvancedFeaturesEnabled
+import com.github.jvsena42.mandacaru.domain.scan.PUBKY_QR_ERROR
+import com.github.jvsena42.mandacaru.domain.scan.isPubkyQrCode
 import com.github.jvsena42.mandacaru.domain.settings.torRoute
 import com.github.jvsena42.mandacaru.presentation.utils.EventFlow
 import com.github.jvsena42.mandacaru.presentation.utils.EventFlowImpl
@@ -323,6 +325,10 @@ class NodeViewModel(
                 pasteSheetText = "",
                 pasteSheetError = null,
             )
+        }
+        if (isPubkyQrCode(payload)) {
+            _uiState.update { it.copy(snapshotMessage = PUBKY_QR_ERROR) }
+            return
         }
         viewModelScope.launch(ioDispatcher) {
             val currentNetworkEnum = currentNetwork()
