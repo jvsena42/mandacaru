@@ -32,6 +32,9 @@ import com.github.jvsena42.mandacaru.domain.floresta.FlorestaDaemon
 import com.github.jvsena42.mandacaru.domain.geoip.PeerCountryLookup
 import com.github.jvsena42.mandacaru.domain.floresta.UtreexoBridgeAutoConnect
 import com.github.jvsena42.mandacaru.domain.floresta.UtreexoSnapshotService
+import com.github.jvsena42.mandacaru.domain.pubky.AccumulatorBackup
+import com.github.jvsena42.mandacaru.domain.pubky.AccumulatorSync
+import com.github.jvsena42.mandacaru.domain.pubky.NodeRestarter
 import com.github.jvsena42.mandacaru.domain.pubky.PubkyAccount
 import com.github.jvsena42.mandacaru.domain.scan.BdkTransactionDecoder
 import com.github.jvsena42.mandacaru.domain.scan.DefaultDescriptorQrScanner
@@ -134,7 +137,8 @@ val dataModule = module {
     single<FlorestaDaemon> {
         FlorestaDaemonImpl(
             datadir = androidContext().filesDir.toString(),
-            preferencesDataSource = get()
+            preferencesDataSource = get(),
+            startingAccumulator = get<AccumulatorBackup>(),
         )
     }
     single<FlorestaRpc> {
@@ -183,7 +187,19 @@ val dataModule = module {
             cipher = KeystoreSessionCipher(),
         )
     }
-    single { PubkyAccount(client = get(), sessionStore = get()) }
+    single { PubkyAccount(client = get(), sessionStore = get(), preferences = get()) }
+    single { AccumulatorBackup(client = get(), sessionStore = get(), preferences = get()) }
+    single { NodeRestarter() }
+    single {
+        AccumulatorSync(
+            backup = get(),
+            sessionStore = get(),
+            preferences = get(),
+            florestaRpc = get(),
+            snapshotService = get(),
+            nodeRestarter = get(),
+        )
+    }
     single<TorProxyProbe> { Socks5TorProxyProbe() }
     factory<QrTransactionScanner> { DefaultQrTransactionScanner() }
     factory<DescriptorQrScanner> { DefaultDescriptorQrScanner() }

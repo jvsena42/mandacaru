@@ -17,6 +17,7 @@ import com.github.jvsena42.mandacaru.data.PreferencesDataSource
 import com.github.jvsena42.mandacaru.data.WalletDescriptorRepository
 import com.github.jvsena42.mandacaru.domain.floresta.FlorestaDaemon
 import com.github.jvsena42.mandacaru.domain.floresta.WalletBirthday
+import com.github.jvsena42.mandacaru.domain.floresta.oweFullRescan
 import com.github.jvsena42.mandacaru.domain.geoip.isPeerFlagsEnabled
 import com.github.jvsena42.mandacaru.domain.logs.LogFiles
 import com.github.jvsena42.mandacaru.domain.logs.LogRedactor
@@ -336,7 +337,7 @@ class SettingsViewModel(
             // The birthday is where Floresta starts rescans from, but it does not
             // rescan already loaded descriptors when it changes. Without this
             // flag an earlier birthday would not bring the older history in.
-            preferencesDataSource.setBoolean(PreferenceKeys.WALLET_NEEDS_RESCAN, true)
+            preferencesDataSource.oweFullRescan()
             _uiState.update {
                 it.copy(
                     walletBirthdayYear = year,

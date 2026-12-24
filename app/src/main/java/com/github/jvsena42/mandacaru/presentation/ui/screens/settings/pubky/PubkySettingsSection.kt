@@ -1,5 +1,6 @@
 package com.github.jvsena42.mandacaru.presentation.ui.screens.settings.pubky
 
+import android.text.format.DateUtils
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -66,7 +67,7 @@ internal fun PubkySettingsSection(
                 PubkyAccess.MAINNET_ONLY -> Unavailable(R.string.pubky_mainnet_only)
             }
             if (state.pubky != null) {
-                SignedIn(pubky = state.pubky, isSigningOut = state.isSigningOut, onAction = onAction)
+                SignedIn(pubky = state.pubky, state = state, onAction = onAction)
             } else {
                 SignedOut(canSignIn = state.access == PubkyAccess.ALLOWED, onAction = onAction)
             }
@@ -166,7 +167,7 @@ internal fun NoAccountHint(modifier: Modifier = Modifier) {
 @Composable
 private fun SignedIn(
     pubky: String,
-    isSigningOut: Boolean,
+    state: PubkySettingsUiState,
     onAction: (PubkySettingsAction) -> Unit,
 ) {
     Text(
@@ -180,15 +181,43 @@ private fun SignedIn(
         fontFamily = FontFamily.Monospace,
         modifier = Modifier.testTag("pubky_account"),
     )
+    SyncStatus(state)
     OutlinedButton(
         onClick = { onAction(PubkySettingsAction.OnClickSignOut) },
-        enabled = !isSigningOut,
+        enabled = !state.isSigningOut,
         shape = RoundedCornerShape(12.dp),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("button_pubky_sign_out"),
     ) {
         Text(stringResource(R.string.pubky_sign_out))
+    }
+}
+
+@Composable
+private fun SyncStatus(state: PubkySettingsUiState) {
+    Column(
+        modifier = Modifier.testTag("pubky_sync_status"),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            text = if (state.uploadedHeight > 0) {
+                stringResource(
+                    R.string.pubky_uploaded,
+                    state.uploadedHeight,
+                    DateUtils.getRelativeTimeSpanString(state.uploadedAt).toString(),
+                )
+            } else {
+                stringResource(R.string.pubky_not_uploaded)
+            },
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        if (state.restoredHeight > 0) {
+            Text(
+                text = stringResource(R.string.pubky_restored, state.restoredHeight),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
     }
 }
 
@@ -210,6 +239,9 @@ private fun SignedInPreview() {
             PubkySettingsSection(
                 state = PubkySettingsUiState(
                     isExpanded = true,
+                    uploadedHeight = 929_340,
+                    uploadedAt = System.currentTimeMillis(),
+                    restoredHeight = 929_102,
                     pubky = "o4dksfbqk85ogzdb5osziw6befigbuxmuxkuxq8434q89uj56uyy",
                 ),
                 onAction = {},

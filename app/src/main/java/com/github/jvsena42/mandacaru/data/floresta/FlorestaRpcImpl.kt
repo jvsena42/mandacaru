@@ -56,8 +56,8 @@ class FlorestaRpcImpl(
         return "http://127.0.0.1:$port"
     }
 
-    override fun rescan(): Flow<Result<JSONObject>> =
-        executeRpcCall(RpcMethods.RESCAN, params = arrayOf(0))
+    override fun rescan(fromHeight: Int): Flow<Result<JSONObject>> =
+        executeRpcCall(RpcMethods.RESCAN, params = arrayOf(fromHeight))
 
     override fun loadDescriptor(descriptor: String): Flow<Result<JSONObject>> =
         executeRpcCall(RpcMethods.LOAD_DESCRIPTOR, params = arrayOf(descriptor))

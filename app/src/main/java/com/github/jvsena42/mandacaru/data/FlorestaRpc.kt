@@ -36,10 +36,11 @@ interface FlorestaRpc {
 
     /**
      * Tells our node to rescan blocks.
+     * @param fromHeight The first block to scan, or 0 for the wallet birthday
      * @return A `Result` containing a `JSONObject` with the following field:
      * - success: Whether we successfully started rescanning
      */
-    fun rescan(): Flow<Result<JSONObject>>
+    fun rescan(fromHeight: Int = 0): Flow<Result<JSONObject>>
 
     /**
      * Tells our wallet to follow this new descriptor.

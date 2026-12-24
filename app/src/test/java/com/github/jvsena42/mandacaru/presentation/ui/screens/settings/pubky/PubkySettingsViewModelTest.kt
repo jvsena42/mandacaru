@@ -1,5 +1,6 @@
 package com.github.jvsena42.mandacaru.presentation.ui.screens.settings.pubky
 
+import androidx.lifecycle.viewModelScope
 import com.github.jvsena42.mandacaru.R
 import com.github.jvsena42.mandacaru.common.CoroutineDispatchers
 import com.github.jvsena42.mandacaru.data.PreferenceKeys
@@ -19,6 +20,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.cancel
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -41,7 +43,7 @@ class PubkySettingsViewModelTest {
     fun tearDown() = Dispatchers.resetMain()
 
     private fun viewModel() = PubkySettingsViewModel(
-        account = PubkyAccount(client, store),
+        account = PubkyAccount(client, store, preferences),
         preferencesDataSource = preferences,
         dispatchers = CoroutineDispatchers(io = dispatcher, default = dispatcher),
     )
@@ -59,6 +61,7 @@ class PubkySettingsViewModelTest {
         runCurrent()
         assertNull(vm.uiState.value.signIn)
         assertEquals("abc", vm.uiState.value.pubky)
+        vm.viewModelScope.cancel()
     }
 
     @Test
@@ -114,6 +117,17 @@ class PubkySettingsViewModelTest {
         runCurrent()
         assertNull(vm.uiState.value.pubky)
         assertEquals(R.string.pubky_signed_out_locally, vm.uiState.value.notice)
+    }
+
+    @Test
+    fun `losing the access is explained`() = runTest(dispatcher) {
+        store.session.value = session
+        val vm = viewModel()
+        runCurrent()
+        preferences.setBoolean(PreferenceKeys.PUBKY_ACCESS_LOST, true)
+        store.clear()
+        runCurrent()
+        assertEquals(R.string.pubky_access_lost, vm.uiState.value.notice)
     }
 
     @Test

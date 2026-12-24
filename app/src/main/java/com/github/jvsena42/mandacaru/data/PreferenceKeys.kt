@@ -9,6 +9,27 @@ enum class PreferenceKeys(val dataStoreKey: Preferences.Key<String>) {
     PENDING_UTREEXO_SNAPSHOT(stringPreferencesKey("PENDING_UTREEXO_SNAPSHOT")),
     WALLET_BIRTHDAY_YEAR(stringPreferencesKey("WALLET_BIRTHDAY_YEAR")),
     WALLET_NEEDS_RESCAN(stringPreferencesKey("WALLET_NEEDS_RESCAN")),
+    /** Where the owed wallet rescan starts, or empty for the wallet birthday. */
+    WALLET_RESCAN_FROM(stringPreferencesKey("WALLET_RESCAN_FROM")),
+
+    /** The last mainnet block the node was seen to have validated. */
+    NODE_VALIDATED_HEIGHT(stringPreferencesKey("NODE_VALIDATED_HEIGHT")),
+
+    /** The mainnet block of the accumulator the node was last started from. */
+    NODE_STARTED_FROM_HEIGHT(stringPreferencesKey("NODE_STARTED_FROM_HEIGHT")),
+
+    /** When [NODE_VALIDATED_HEIGHT] was last seen. */
+    NODE_VALIDATED_AT(stringPreferencesKey("NODE_VALIDATED_AT")),
+    PUBKY_COPY_TO_APPLY(stringPreferencesKey("PUBKY_COPY_TO_APPLY")),
+
+    /** The block the app last restarted for, so it never does so twice for the same one. */
+    PUBKY_RESTARTED_FOR(stringPreferencesKey("PUBKY_RESTARTED_FOR")),
+    PUBKY_RESTORED_HEIGHT(stringPreferencesKey("PUBKY_RESTORED_HEIGHT")),
+    PUBKY_UPLOADED_HEIGHT(stringPreferencesKey("PUBKY_UPLOADED_HEIGHT")),
+    PUBKY_UPLOADED_AT(stringPreferencesKey("PUBKY_UPLOADED_AT")),
+
+    /** The homeserver turned the session down, so the user was signed out without asking. */
+    PUBKY_ACCESS_LOST(stringPreferencesKey("PUBKY_ACCESS_LOST")),
     UPDATE_LAST_CHECK(stringPreferencesKey("UPDATE_LAST_CHECK")),
     UPDATE_LATEST_VERSION(stringPreferencesKey("UPDATE_LATEST_VERSION")),
     UPDATE_LATEST_APK_URL(stringPreferencesKey("UPDATE_LATEST_APK_URL")),

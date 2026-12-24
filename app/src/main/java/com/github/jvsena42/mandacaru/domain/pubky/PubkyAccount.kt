@@ -1,6 +1,8 @@
 package com.github.jvsena42.mandacaru.domain.pubky
 
 import android.util.Log
+import com.github.jvsena42.mandacaru.data.PreferenceKeys
+import com.github.jvsena42.mandacaru.data.PreferencesDataSource
 import com.github.jvsena42.mandacaru.data.pubky.PubkyClient
 import com.github.jvsena42.mandacaru.data.pubky.PubkyException
 import com.github.jvsena42.mandacaru.data.pubky.PubkySignIn
@@ -26,6 +28,7 @@ object PubkyPaths {
 class PubkyAccount(
     private val client: PubkyClient,
     private val sessionStore: PubkySessionStore,
+    private val preferences: PreferencesDataSource,
 ) {
     val session: Flow<PubkySession?> = sessionStore.session
 
@@ -75,7 +78,7 @@ class PubkyAccount(
         if (!session.coversAppFolders()) {
             return Result.failure(MissingAccessException(isRevoked = revoke(session)))
         }
-        if (sessionStore.save(session).isSuccess) return Result.success(session)
+        if (store(session).isSuccess) return Result.success(session)
         return Result.failure(NotSavedException(isRevoked = revoke(session)))
     }
 
@@ -84,7 +87,12 @@ class PubkyAccount(
      * the user can still see it and sign out, unlike one that nobody holds.
      */
     private suspend fun giveUp(session: PubkySession) {
-        if (!revoke(session) && session.coversAppFolders()) sessionStore.save(session)
+        if (!revoke(session) && session.coversAppFolders()) store(session)
+    }
+
+    private suspend fun store(session: PubkySession): Result<Unit> {
+        forgetSyncState()
+        return sessionStore.save(session)
     }
 
     private suspend fun revoke(session: PubkySession): Boolean {
@@ -103,7 +111,20 @@ class PubkyAccount(
     suspend fun signOut(): Boolean = withContext(NonCancellable) {
         val session = sessionStore.current() ?: return@withContext true
         sessionStore.clear()
+        forgetSyncState()
         revoke(session)
+    }
+
+    /** What was synced belongs to the account it was synced with. */
+    private suspend fun forgetSyncState() {
+        listOf(
+            PreferenceKeys.PUBKY_COPY_TO_APPLY,
+            PreferenceKeys.PUBKY_RESTARTED_FOR,
+            PreferenceKeys.PUBKY_RESTORED_HEIGHT,
+            PreferenceKeys.PUBKY_UPLOADED_HEIGHT,
+            PreferenceKeys.PUBKY_UPLOADED_AT,
+            PreferenceKeys.PUBKY_ACCESS_LOST,
+        ).forEach { preferences.setString(it, "") }
     }
 
     /** The user approved the sign-in without the access the app asked for. */
