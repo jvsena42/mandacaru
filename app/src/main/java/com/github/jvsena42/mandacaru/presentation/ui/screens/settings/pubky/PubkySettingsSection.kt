@@ -22,6 +22,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -71,15 +72,26 @@ internal fun PubkySettingsSection(
             } else {
                 SignedOut(canSignIn = state.access == PubkyAccess.ALLOWED, onAction = onAction)
             }
-            state.notice?.let {
-                Text(
-                    text = stringResource(it),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
+            if (state.isWithdrawalPending) Warning(state.withdrawalWarning())
+            state.notice?.let { Warning(it) }
         }
     }
+}
+
+@StringRes
+private fun PubkySettingsUiState.withdrawalWarning(): Int = when {
+    pubky == null -> R.string.pubky_signed_out_still_public
+    access == PubkyAccess.ALLOWED -> R.string.pubky_withdrawal_pending
+    else -> R.string.pubky_withdrawal_paused
+}
+
+@Composable
+private fun Warning(@StringRes message: Int) {
+    Text(
+        text = stringResource(message),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error,
+    )
 }
 
 @Composable
@@ -182,6 +194,14 @@ private fun SignedIn(
         modifier = Modifier.testTag("pubky_account"),
     )
     SyncStatus(state)
+    ToggleRow(
+        title = R.string.pubky_share,
+        description = R.string.pubky_share_description,
+        isChecked = state.isSharing,
+        isEnabled = !state.isSigningOut,
+        tag = "toggle_pubky_sharing",
+        onToggle = { onAction(PubkySettingsAction.OnToggleSharing(it)) },
+    )
     OutlinedButton(
         onClick = { onAction(PubkySettingsAction.OnClickSignOut) },
         enabled = !state.isSigningOut,
@@ -190,7 +210,42 @@ private fun SignedIn(
             .fillMaxWidth()
             .testTag("button_pubky_sign_out"),
     ) {
-        Text(stringResource(R.string.pubky_sign_out))
+        Text(
+            stringResource(
+                if (state.isSigningOut) R.string.pubky_signing_out else R.string.pubky_sign_out,
+            ),
+        )
+    }
+}
+
+@Composable
+private fun ToggleRow(
+    @StringRes title: Int,
+    @StringRes description: Int,
+    isChecked: Boolean,
+    isEnabled: Boolean,
+    tag: String,
+    onToggle: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = stringResource(title), style = MaterialTheme.typography.bodyLarge)
+            Text(
+                text = stringResource(description),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(
+            checked = isChecked,
+            onCheckedChange = onToggle,
+            enabled = isEnabled,
+            modifier = Modifier.testTag(tag),
+        )
     }
 }
 

@@ -6,6 +6,7 @@ import com.github.jvsena42.mandacaru.common.CoroutineDispatchers
 import com.github.jvsena42.mandacaru.data.PreferenceKeys
 import com.github.jvsena42.mandacaru.data.pubky.PubkyException
 import com.github.jvsena42.mandacaru.data.pubky.PubkySignInStatus
+import com.github.jvsena42.mandacaru.domain.pubky.AccumulatorSharing
 import com.github.jvsena42.mandacaru.domain.pubky.FakePubkyClient
 import com.github.jvsena42.mandacaru.domain.pubky.FakePubkySessionStore
 import com.github.jvsena42.mandacaru.domain.pubky.InMemoryPreferences
@@ -25,6 +26,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -34,6 +36,7 @@ class PubkySettingsViewModelTest {
     private val client = FakePubkyClient()
     private val store = FakePubkySessionStore()
     private val preferences = InMemoryPreferences()
+    private val sharing = AccumulatorSharing(client, store, preferences)
     private val session = PubkySession("abc", "secret", listOf("/priv/mandacaru/:rw", "/pub/mandacaru/:rw"))
 
     @Before
@@ -43,7 +46,8 @@ class PubkySettingsViewModelTest {
     fun tearDown() = Dispatchers.resetMain()
 
     private fun viewModel() = PubkySettingsViewModel(
-        account = PubkyAccount(client, store, preferences),
+        account = PubkyAccount(client, store, preferences, sharing),
+        sharing = sharing,
         preferencesDataSource = preferences,
         dispatchers = CoroutineDispatchers(io = dispatcher, default = dispatcher),
     )
@@ -128,6 +132,26 @@ class PubkySettingsViewModelTest {
         store.clear()
         runCurrent()
         assertEquals(R.string.pubky_access_lost, vm.uiState.value.notice)
+    }
+
+    @Test
+    fun `quick taps on sharing keep the last one`() = runTest(dispatcher) {
+        store.session.value = session
+        val vm = viewModel()
+        runCurrent()
+        listOf(true, false, true).forEach { vm.onAction(PubkySettingsAction.OnToggleSharing(it)) }
+        runCurrent()
+        assertTrue(sharing.isOn())
+        assertTrue(vm.uiState.value.isSharing)
+        vm.viewModelScope.cancel()
+    }
+
+    @Test
+    fun `a copy left public is still mentioned signed out`() = runTest(dispatcher) {
+        preferences.setString(PreferenceKeys.PUBKY_PUBLIC_COPIES, "abc")
+        val vm = viewModel()
+        runCurrent()
+        assertTrue(vm.uiState.value.isWithdrawalPending)
     }
 
     @Test

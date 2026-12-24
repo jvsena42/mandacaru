@@ -18,7 +18,9 @@ import org.junit.Test
 class PubkyAccountTest {
     private val client = FakePubkyClient()
     private val store = FakePubkySessionStore()
-    private val account = PubkyAccount(client, store, InMemoryPreferences())
+    private val preferences = InMemoryPreferences()
+    private val sharing = AccumulatorSharing(client, store, preferences)
+    private val account = PubkyAccount(client, store, preferences, sharing)
     private val session = PubkySession("abc", "secret", listOf("/priv/mandacaru/:rw", "/pub/mandacaru/:rw"))
 
     @Test

@@ -51,7 +51,10 @@ class FakePubkyClient : PubkyClient {
         private set
     var readFailure: PubkyException? = null
     var writeFailure: PubkyException? = null
+    var writeGate: CompletableDeferred<Unit>? = null
+    var deleteFailure: PubkyException? = null
     var readGate: CompletableDeferred<Unit>? = null
+    var onRevoke: () -> Unit = {}
     var onRead: () -> Unit = {}
 
     override suspend fun startSignIn(capabilities: String): Result<PubkySignIn> {
@@ -64,6 +67,7 @@ class FakePubkyClient : PubkyClient {
     override suspend fun awaitSignIn(id: String) = awaiting?.await() ?: statuses.removeFirst()
     override suspend fun cancelSignIn(id: String) { cancelled += id }
     override suspend fun revokeSession(session: PubkySession): Result<Unit> {
+        onRevoke()
         revoked += session
         return revokeResult
     }
@@ -71,11 +75,12 @@ class FakePubkyClient : PubkyClient {
     override suspend fun writeOwn(path: String, content: ByteArray, session: PubkySession): Result<Unit> {
         writes++
         writeFailure?.let { return Result.failure(it) }
+        writeGate?.await()
         files[path] = content
         return Result.success(Unit)
     }
     override suspend fun deleteOwn(path: String, session: PubkySession): Result<Unit> =
-        if (files.remove(path) != null) Result.success(Unit) else Result.failure(PubkyException.NotFound())
+        deleteFailure?.let { Result.failure(it) } ?: if (files.remove(path) != null) Result.success(Unit) else Result.failure(PubkyException.NotFound())
     override suspend fun readPublic(pubky: String, path: String) = read(pubky + path)
     override suspend fun listPublic(pubky: String, path: String, cursor: String?): Result<PubkyPage> {
         val prefix = pubky + path

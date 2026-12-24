@@ -27,6 +27,14 @@ enum class PreferenceKeys(val dataStoreKey: Preferences.Key<String>) {
     PUBKY_RESTORED_HEIGHT(stringPreferencesKey("PUBKY_RESTORED_HEIGHT")),
     PUBKY_UPLOADED_HEIGHT(stringPreferencesKey("PUBKY_UPLOADED_HEIGHT")),
     PUBKY_UPLOADED_AT(stringPreferencesKey("PUBKY_UPLOADED_AT")),
+    PUBKY_SHARING(stringPreferencesKey("PUBKY_SHARING")),
+
+    /** The accounts that may have a public copy of the accumulator, separated by commas. */
+    PUBKY_PUBLIC_COPIES(stringPreferencesKey("PUBKY_PUBLIC_COPIES")),
+    PUBKY_SHARED_HEIGHT(stringPreferencesKey("PUBKY_SHARED_HEIGHT")),
+
+    /** The account just signed in to, until its public folder is known to be empty. */
+    PUBKY_LEFTOVERS_OF(stringPreferencesKey("PUBKY_LEFTOVERS_OF")),
 
     /** The homeserver turned the session down, so the user was signed out without asking. */
     PUBKY_ACCESS_LOST(stringPreferencesKey("PUBKY_ACCESS_LOST")),

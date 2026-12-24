@@ -33,7 +33,9 @@ import com.github.jvsena42.mandacaru.domain.geoip.PeerCountryLookup
 import com.github.jvsena42.mandacaru.domain.floresta.UtreexoBridgeAutoConnect
 import com.github.jvsena42.mandacaru.domain.floresta.UtreexoSnapshotService
 import com.github.jvsena42.mandacaru.domain.pubky.AccumulatorBackup
+import com.github.jvsena42.mandacaru.domain.pubky.AccumulatorSharing
 import com.github.jvsena42.mandacaru.domain.pubky.AccumulatorSync
+import com.github.jvsena42.mandacaru.domain.pubky.ConfirmedExports
 import com.github.jvsena42.mandacaru.domain.pubky.NodeRestarter
 import com.github.jvsena42.mandacaru.domain.pubky.PubkyAccount
 import com.github.jvsena42.mandacaru.domain.scan.BdkTransactionDecoder
@@ -121,7 +123,7 @@ val presentationModule = module {
         )
     }
     viewModel { TorSettingsViewModel(preferencesDataSource = get(), torProxyProbe = get()) }
-    viewModel { PubkySettingsViewModel(account = get(), preferencesDataSource = get()) }
+    viewModel { PubkySettingsViewModel(account = get(), sharing = get(), preferencesDataSource = get()) }
     viewModel { DeveloperLogsViewModel(florestaDaemon = get(), context = androidContext()) }
     viewModel {
         TransactionViewModel(
@@ -187,16 +189,17 @@ val dataModule = module {
             cipher = KeystoreSessionCipher(),
         )
     }
-    single { PubkyAccount(client = get(), sessionStore = get(), preferences = get()) }
+    single { PubkyAccount(client = get(), sessionStore = get(), preferences = get(), sharing = get()) }
+    single { AccumulatorSharing(client = get(), sessionStore = get(), preferences = get()) }
     single { AccumulatorBackup(client = get(), sessionStore = get(), preferences = get()) }
     single { NodeRestarter() }
     single {
         AccumulatorSync(
             backup = get(),
+            sharing = get(),
             sessionStore = get(),
             preferences = get(),
-            florestaRpc = get(),
-            snapshotService = get(),
+            exports = ConfirmedExports(florestaRpc = get(), snapshotService = get()),
             nodeRestarter = get(),
         )
     }

@@ -8,10 +8,12 @@ import com.github.jvsena42.mandacaru.common.CoroutineDispatchers
 import com.github.jvsena42.mandacaru.data.PreferenceKeys
 import com.github.jvsena42.mandacaru.data.PreferencesDataSource
 import com.github.jvsena42.mandacaru.domain.floresta.getInt
+import com.github.jvsena42.mandacaru.domain.pubky.AccumulatorSharing
 import com.github.jvsena42.mandacaru.domain.pubky.PubkyAccess
 import com.github.jvsena42.mandacaru.domain.pubky.PubkyAccount
 import com.github.jvsena42.mandacaru.domain.pubky.pubkyAccess
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,6 +21,9 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlin.time.Duration.Companion.seconds
 
 data class PubkySettingsUiState(
@@ -31,6 +36,9 @@ data class PubkySettingsUiState(
     val uploadedAt: Long = 0,
     /** The block the node continued from thanks to the user's copy, or 0. */
     val restoredHeight: Int = 0,
+    val isSharing: Boolean = false,
+    /** A public copy may still be up although sharing is off or nobody is signed in. */
+    val isWithdrawalPending: Boolean = false,
     val isSigningOut: Boolean = false,
     val signIn: PubkySignInUiState? = null,
     @field:StringRes val notice: Int? = null,
@@ -53,10 +61,12 @@ sealed interface PubkySettingsAction {
     data object OnClickSignIn : PubkySettingsAction
     data object OnDismissSignIn : PubkySettingsAction
     data object OnClickSignOut : PubkySettingsAction
+    data class OnToggleSharing(val isOn: Boolean) : PubkySettingsAction
 }
 
 class PubkySettingsViewModel(
     private val account: PubkyAccount,
+    private val sharing: AccumulatorSharing,
     private val preferencesDataSource: PreferencesDataSource,
     private val dispatchers: CoroutineDispatchers = CoroutineDispatchers(),
 ) : ViewModel() {
@@ -65,6 +75,8 @@ class PubkySettingsViewModel(
 
     @Volatile private var signInJob: Job? = null
     private var attempts = 0
+    private val toggles = Mutex()
+    @Volatile private var wantsSharing = false
 
     init {
         viewModelScope.launch(dispatchers.io) {
@@ -76,7 +88,7 @@ class PubkySettingsViewModel(
             account.session.collectLatest { session ->
                 _uiState.update { it.copy(pubky = session?.pubky) }
                 if (session == null) {
-                    showLostAccess()
+                    loadSignedOutState()
                     return@collectLatest
                 }
                 closeSheet()
@@ -97,16 +109,20 @@ class PubkySettingsViewModel(
         }
     }
 
-    private suspend fun showLostAccess() {
+    private suspend fun loadSignedOutState() {
+        val isWithdrawalPending = sharing.isWithdrawalPending()
+        _uiState.update { it.copy(isWithdrawalPending = isWithdrawalPending) }
         if (!preferencesDataSource.getBoolean(PreferenceKeys.PUBKY_ACCESS_LOST, false)) return
         _uiState.update { it.copy(notice = R.string.pubky_access_lost) }
     }
 
     /** Written by the service, which has no other tie to this screen. */
-    private suspend fun loadSyncState() {
+    private suspend fun loadSyncState() = toggles.withLock {
         val uploadedHeight = preferencesDataSource.getInt(PreferenceKeys.PUBKY_UPLOADED_HEIGHT)
         val uploadedAt = preferencesDataSource
             .getString(PreferenceKeys.PUBKY_UPLOADED_AT, "").toLongOrNull() ?: 0
+        val isSharing = sharing.isOn()
+        val isWithdrawalPending = sharing.isWithdrawalPending()
         // Recorded as the node starts, before it has checked and taken the copy.
         val restoredHeight = preferencesDataSource.getInt(PreferenceKeys.PUBKY_RESTORED_HEIGHT)
             .takeIf { preferencesDataSource.getInt(PreferenceKeys.NODE_VALIDATED_HEIGHT) >= it } ?: 0
@@ -115,6 +131,8 @@ class PubkySettingsViewModel(
                 uploadedHeight = uploadedHeight,
                 uploadedAt = uploadedAt,
                 restoredHeight = restoredHeight,
+                isSharing = isSharing,
+                isWithdrawalPending = isWithdrawalPending,
             )
         }
     }
@@ -125,6 +143,7 @@ class PubkySettingsViewModel(
             PubkySettingsAction.OnClickSignIn -> signIn()
             PubkySettingsAction.OnDismissSignIn -> closeSheet()
             PubkySettingsAction.OnClickSignOut -> signOut()
+            is PubkySettingsAction.OnToggleSharing -> setSharing(action.isOn)
         }
     }
 
@@ -160,6 +179,17 @@ class PubkySettingsViewModel(
                     notice = R.string.pubky_signed_out_locally.takeUnless { isRevoked },
                 )
             }
+        }
+    }
+
+    private fun setSharing(isOn: Boolean) {
+        wantsSharing = isOn
+        _uiState.update { it.copy(isSharing = isOn, isWithdrawalPending = false) }
+        viewModelScope.launch(dispatchers.io) {
+            // The latest choice, whatever order quick taps get here in.
+            toggles.withLock { withContext(NonCancellable) { sharing.setOn(wantsSharing) } }
+            sharing.withdrawIfOff()
+            loadSyncState()
         }
     }
 
