@@ -27,10 +27,15 @@ data class PubkySettingsUiState(
 
 /** The open sign-in sheet. */
 data class PubkySignInUiState(
+    /** Tells one opening of the sheet from the next, so a late answer can't reach the wrong one. */
+    val attempt: Int = 0,
     /** The link for Pubky Ring, or null until there is one. */
     val link: String? = null,
     @field:StringRes val error: Int? = null,
-)
+) {
+    /** The link holds a secret. */
+    override fun toString() = "PubkySignInUiState(attempt=$attempt, error=$error)"
+}
 
 sealed interface PubkySettingsAction {
     data object ToggleExpanded : PubkySettingsAction
@@ -47,7 +52,8 @@ class PubkySettingsViewModel(
     private val _uiState = MutableStateFlow(PubkySettingsUiState())
     val uiState = _uiState.asStateFlow()
 
-    private var signInJob: Job? = null
+    @Volatile private var signInJob: Job? = null
+    private var attempts = 0
 
     init {
         viewModelScope.launch(dispatchers.io) {
@@ -56,7 +62,10 @@ class PubkySettingsViewModel(
             _uiState.update { it.copy(access = access) }
         }
         viewModelScope.launch(dispatchers.io) {
-            account.session.collect { session -> _uiState.update { it.copy(pubky = session?.pubky) } }
+            account.session.collect { session ->
+                _uiState.update { it.copy(pubky = session?.pubky) }
+                if (session != null) closeSheet()
+            }
         }
     }
 
@@ -64,28 +73,30 @@ class PubkySettingsViewModel(
         when (action) {
             PubkySettingsAction.ToggleExpanded -> _uiState.update { it.copy(isExpanded = !it.isExpanded) }
             PubkySettingsAction.OnClickSignIn -> signIn()
-            PubkySettingsAction.OnDismissSignIn -> {
-                signInJob?.cancel()
-                _uiState.update { it.copy(signIn = null) }
-            }
+            PubkySettingsAction.OnDismissSignIn -> closeSheet()
             PubkySettingsAction.OnClickSignOut -> signOut()
         }
     }
 
     private fun signIn() {
         signInJob?.cancel()
-        _uiState.update { it.copy(signIn = PubkySignInUiState(), notice = null) }
+        val attempt = ++attempts
+        _uiState.update { it.copy(signIn = PubkySignInUiState(attempt), notice = null) }
         signInJob = viewModelScope.launch(dispatchers.io) {
-            val result = account.signIn { link -> updateSheet { PubkySignInUiState(link = link) } }
-            result
-                .onSuccess { _uiState.update { it.copy(signIn = null) } }
-                .onFailure { error -> updateSheet { PubkySignInUiState(error = error.toMessage()) } }
+            // On success the stored session is what closes the sheet.
+            account.signIn { link -> updateSheet(PubkySignInUiState(attempt, link = link)) }
+                .onFailure { updateSheet(PubkySignInUiState(attempt, error = it.toMessage())) }
         }
     }
 
-    /** Does nothing once the sheet is closed, so a late answer cannot open it again. */
-    private fun updateSheet(change: () -> PubkySignInUiState) {
-        _uiState.update { state -> if (state.signIn == null) state else state.copy(signIn = change()) }
+    private fun closeSheet() {
+        signInJob?.cancel()
+        _uiState.update { it.copy(signIn = null) }
+    }
+
+    /** Does nothing once that sheet is closed. */
+    private fun updateSheet(sheet: PubkySignInUiState) {
+        _uiState.update { if (it.signIn?.attempt == sheet.attempt) it.copy(signIn = sheet) else it }
     }
 
     private fun signOut() {
@@ -104,7 +115,11 @@ class PubkySettingsViewModel(
 
     @StringRes
     private fun Throwable.toMessage(): Int = when (this) {
-        is PubkyAccount.MissingAccessException -> R.string.pubky_error_access
+        is PubkyAccount.MissingAccessException ->
+            if (isRevoked) R.string.pubky_error_access else R.string.pubky_error_access_left
+        is PubkyAccount.NotSavedException ->
+            if (isRevoked) R.string.pubky_error_storage else R.string.pubky_error_storage_left
+        is PubkyAccount.SignInExpiredException -> R.string.pubky_error_expired
         else -> R.string.pubky_error_connection
     }
 }

@@ -4,6 +4,8 @@ import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
+import android.os.Build
+import android.os.PersistableBundle
 import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -153,8 +155,11 @@ private fun SignInRequest(link: String) {
     TextButton(
         onClick = {
             scope.launch {
-                clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(null, link)))
-                Toast.makeText(context, copied, Toast.LENGTH_SHORT).show()
+                clipboard.setClipEntry(ClipEntry(sensitiveText(link)))
+                // Newer versions of Android confirm a copy themselves.
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                    Toast.makeText(context, copied, Toast.LENGTH_SHORT).show()
+                }
             }
         },
         modifier = Modifier.testTag("button_pubky_copy_link"),
@@ -166,6 +171,12 @@ private fun SignInRequest(link: String) {
 private const val QR_SIZE_PX = 1024
 private const val PUBKY_RING_PACKAGE = "to.pubky.ring"
 
+/** Keeps the link out of the clipboard preview. */
+private fun sensitiveText(text: String) = ClipData.newPlainText(null, text).apply {
+    // The constant needs API 33, but older versions ignore the key.
+    description.extras = PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
+}
+
 /** Aimed at Pubky Ring alone: the link holds a secret, and any app may claim its scheme. */
 private fun ringIntent(link: String) =
     Intent(Intent.ACTION_VIEW, link.toUri()).setPackage(PUBKY_RING_PACKAGE)
@@ -174,9 +185,8 @@ private fun Context.isPubkyRingInstalled(): Boolean =
     packageManager.getLaunchIntentForPackage(PUBKY_RING_PACKAGE) != null
 
 private fun Context.openPubkyRing(link: String) {
-    try {
-        startActivity(ringIntent(link))
-    } catch (_: ActivityNotFoundException) {
+    runCatching { startActivity(ringIntent(link)) }.onFailure {
+        if (it !is ActivityNotFoundException) throw it
         Toast.makeText(this, R.string.pubky_sheet_open_ring_failed, Toast.LENGTH_LONG).show()
     }
 }

@@ -7,6 +7,7 @@ import com.github.jvsena42.mandacaru.data.network.NetworkPolicy
 import com.github.jvsena42.mandacaru.domain.floresta.FlorestaDaemon
 import com.github.jvsena42.mandacaru.domain.floresta.SnapshotPreview
 import com.github.jvsena42.mandacaru.domain.floresta.UtreexoSnapshotService
+import com.github.jvsena42.mandacaru.domain.scan.PUBKY_QR_ERROR
 import com.github.jvsena42.mandacaru.fakes.FakeFlorestaRpc
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -110,6 +111,15 @@ class NodeViewModelClipboardImportTest {
         assertEquals(payload, preferences.store[PreferenceKeys.PENDING_UTREEXO_SNAPSHOT])
         assertTrue("daemon should be stopped before import", daemon.stopped)
         assertTrue("daemon should be prepared for import", daemon.prepared)
+        assertNull(vm.uiState.value.pendingSnapshotPayload)
+    }
+
+    @Test
+    fun `a Pubky code is named instead of failing as a snapshot`() {
+        val vm = buildViewModel()
+        vm.onAccumulatorReceived("pubkyauth://signin_grant?caps=x")
+        dispatcher.scheduler.runCurrent()
+        assertEquals(PUBKY_QR_ERROR, vm.uiState.value.snapshotMessage)
         assertNull(vm.uiState.value.pendingSnapshotPayload)
     }
 

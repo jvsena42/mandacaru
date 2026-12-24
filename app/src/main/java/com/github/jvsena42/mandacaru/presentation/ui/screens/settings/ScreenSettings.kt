@@ -114,6 +114,7 @@ import com.github.jvsena42.mandacaru.presentation.ui.screens.settings.pubky.Pubk
 import com.github.jvsena42.mandacaru.presentation.ui.screens.settings.pubky.PubkySettingsSection
 import com.github.jvsena42.mandacaru.presentation.ui.screens.settings.pubky.PubkySettingsUiState
 import com.github.jvsena42.mandacaru.presentation.ui.screens.settings.pubky.PubkySettingsViewModel
+import com.github.jvsena42.mandacaru.presentation.ui.screens.settings.pubky.PubkySignInSheet
 import com.github.jvsena42.mandacaru.presentation.ui.screens.settings.tor.TorSettingsAction
 import com.github.jvsena42.mandacaru.presentation.ui.screens.settings.tor.TorSettingsSection
 import com.github.jvsena42.mandacaru.presentation.ui.screens.settings.tor.TorSettingsUiState
@@ -215,6 +216,15 @@ private fun ScreenSettings(
                 currentOnAction(SettingsAction.ClearSnackBarMessage)
             }
         }
+    }
+
+    // Outside the list, which drops an item's content when it scrolls away.
+    pubkyState.signIn?.let {
+        PubkySignInSheet(
+            state = it,
+            onRetry = { onPubkyAction(PubkySettingsAction.OnClickSignIn) },
+            onDismiss = { onPubkyAction(PubkySettingsAction.OnDismissSignIn) },
+        )
     }
 
     Scaffold(

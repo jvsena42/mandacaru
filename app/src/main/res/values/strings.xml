@@ -62,7 +62,7 @@
     <string name="pubky_mainnet_only">Only available on the Bitcoin main network.</string>
     <string name="pubky_signed_in_as">Signed in as</string>
     <string name="pubky_sign_out">Sign out</string>
-    <string name="pubky_signed_out_locally">Signed out on this device. Your homeserver couldn\'t be reached, so also remove Mandacaru in Pubky Ring.</string>
+    <string name="pubky_signed_out_locally">Signed out on this device. The access couldn\'t be ended on your homeserver, so also remove Mandacaru in Pubky Ring.</string>
     <string name="pubky_sheet_title">Scan with Pubky Ring</string>
     <string name="pubky_sheet_body">Open Pubky Ring on the phone that holds your key and scan this code. Mandacaru\'s own scanner can\'t read it.</string>
     <string name="pubky_sheet_qr_description">QR code with this sign-in request</string>
@@ -74,6 +74,10 @@
     <string name="pubky_sheet_retry">Try again</string>
     <string name="pubky_error_connection">Couldn\'t reach Pubky. Check your connection and try again.</string>
     <string name="pubky_error_access">Pubky Ring didn\'t give Mandacaru access to its folders. Try again and approve the full request.</string>
+    <string name="pubky_error_access_left">Pubky Ring didn\'t give Mandacaru access to its folders. Remove Mandacaru in Pubky Ring, then try again and approve the full request.</string>
+    <string name="pubky_error_storage">Couldn\'t store the sign-in safely on this device. Try again.</string>
+    <string name="pubky_error_storage_left">Couldn\'t store the sign-in safely on this device. Remove Mandacaru in Pubky Ring, then try again.</string>
+    <string name="pubky_error_expired">The sign-in request expired. Try again when you have Pubky Ring at hand.</string>
     <string name="tor">Tor</string>
     <string name="tor_section_subtitle">Uses a Tor SOCKS5 proxy, such as Orbot.</string>
     <string name="tor_mode_off">Off</string>

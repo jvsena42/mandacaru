@@ -110,4 +110,50 @@ class PubkyAccountTest {
         client.revokeResult = Result.failure(PubkyException.SessionRejected())
         assertTrue(async { account.signOut() }.await())
     }
+
+    @Test
+    fun `reading and writing granted separately is enough`() = runTest {
+        val split = listOf("/priv/mandacaru/:r", "/priv/mandacaru/:w", "/pub/mandacaru/:rw")
+        client.statuses += Result.success(PubkySignInStatus.Approved(session.copy(capabilities = split)))
+        assertTrue(account.signIn {}.isSuccess)
+    }
+
+    @Test
+    fun `a request nobody approves is not renewed forever`() = runTest {
+        repeat(3) { client.statuses += Result.success(PubkySignInStatus.Expired) }
+        val links = mutableListOf<String>()
+        val failure = account.signIn { links += it }.exceptionOrNull()
+        assertTrue(failure is PubkyAccount.SignInExpiredException)
+        assertEquals(3, links.size)
+    }
+
+    @Test
+    fun `a refused approval that cannot be revoked says so`() = runTest {
+        client.revokeResult = Result.failure(PubkyException.Failed("offline"))
+        client.statuses += Result.success(
+            PubkySignInStatus.Approved(session.copy(capabilities = listOf("/pub/mandacaru/:rw"))),
+        )
+        val failure = account.signIn {}.exceptionOrNull() as PubkyAccount.MissingAccessException
+        assertFalse(failure.isRevoked)
+        assertEquals(2, client.revoked.size)
+    }
+
+    @Test
+    fun `an approval while cancelling that cannot be revoked is kept, not orphaned`() = runTest {
+        client.revokeResult = Result.failure(PubkyException.Failed("offline"))
+        val answer = CompletableDeferred<Result<PubkySignInStatus>>()
+        client.awaiting = answer
+        val job = launch { account.signIn {} }
+        runCurrent()
+        job.cancel()
+        answer.complete(Result.success(PubkySignInStatus.Approved(session)))
+        job.join()
+        assertEquals(session, store.current())
+    }
+
+    @Test
+    fun `a sign-in that cannot start fails`() = runTest {
+        client.startFailure = PubkyException.Failed("offline")
+        assertTrue(account.signIn {}.exceptionOrNull() is PubkyException.Failed)
+    }
 }

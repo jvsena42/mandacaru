@@ -36,6 +36,8 @@ class FakePubkySessionStore(initial: PubkySession? = null) : PubkySessionStore {
 class FakePubkyClient : PubkyClient {
     val statuses = ArrayDeque<Result<PubkySignInStatus>>()
     var awaiting: CompletableDeferred<Result<PubkySignInStatus>>? = null
+    var startGate: CompletableDeferred<Unit>? = null
+    var startFailure: PubkyException? = null
     var revokeResult = Result.success(Unit)
     val revoked = mutableListOf<PubkySession>()
     val cancelled = mutableListOf<String>()
@@ -46,7 +48,10 @@ class FakePubkyClient : PubkyClient {
 
     override suspend fun startSignIn(capabilities: String): Result<PubkySignIn> {
         signIns++
-        return Result.success(PubkySignIn("$signIns", "pubkyauth://$signIns"))
+        val link = "pubkyauth://$signIns"
+        startGate?.await()
+        startFailure?.let { return Result.failure(it) }
+        return Result.success(PubkySignIn(link.substringAfterLast("/"), link))
     }
     override suspend fun awaitSignIn(id: String) = awaiting?.await() ?: statuses.removeFirst()
     override suspend fun cancelSignIn(id: String) { cancelled += id }

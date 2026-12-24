@@ -75,14 +75,6 @@ internal fun PubkySettingsSection(
             }
         }
     }
-
-    state.signIn?.let {
-        PubkySignInSheet(
-            state = it,
-            onRetry = { onAction(PubkySettingsAction.OnClickSignIn) },
-            onDismiss = { onAction(PubkySettingsAction.OnDismissSignIn) },
-        )
-    }
 }
 
 @Composable
