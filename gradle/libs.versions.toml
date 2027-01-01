@@ -36,7 +36,7 @@ zxing-core = "3.5.4"
 camerax = "1.7.0"
 mlkit-barcode = "17.3.0"
 coreSplashscreen = "1.2.0"
-orgJson = "20260814"
+orgJson = "20261213"
 hummingbird = "1.7.6"
 bdk = "3.2.0"
 
